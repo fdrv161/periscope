@@ -675,7 +675,6 @@ void TelescopeEditor::showSaveDialogA11y()
         {
             te->grabKeyboardFocus();
             te->selectAll();
-            if (auto* h = te->getAccessibilityHandler()) h->grabFocus();
         }
     });
 }

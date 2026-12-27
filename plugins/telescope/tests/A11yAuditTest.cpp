@@ -15,16 +15,20 @@ struct CyrillicGridSource final : telescope::a11yui::GridSource
 
     int groupCount() const override { return 1; }
     juce::String groupName (int) const override { return "Group"; }
-    int rowCount (int) const override { return 4; }
+    int rowCount (int) const override { return 7; }
 
     juce::String rowName (int, int row) const override
     {
         switch (row)
         {
-            case 0: return juce::String::fromUTF8 ("\xd0\x91\xd0\xb0\xd0\xbb\xd0\xb0\xd0\xbd\xd1\x81");             // Баланс
-            case 1: return juce::String::fromUTF8 ("\xd0\x93\xd1\x80\xd0\xbe\xd0\xbc\xd0\xba\xd0\xbe\xd1\x81\xd1\x82\xd1\x8c"); // Громкость
-            case 2: return juce::String::fromUTF8 ("\xd0\x91\xd0\xb0\xd1\x81");                                     // Бас
-            default: return juce::String::fromUTF8 ("\xd0\xa3\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd0\xbd\xd1\x8c");    // Уровень
+            case 0: return juce::String::fromUTF8 ("\xd0\x91\xd0\xb0\xd0\xbb\xd0\xb0\xd0\xbd\xd1\x81"); // Balance
+            case 1: return juce::String::fromUTF8 ("\xd0\x93\xd1\x80\xd0\xbe\xd0\xbc\xd0\xba\xd0\xbe\xd1\x81\xd1\x82\xd1\x8c"); // Volume
+            case 2: return juce::String::fromUTF8 ("\xd0\x91\xd0\xb0\xd1\x81"); // Bass
+            case 3: return juce::String::fromUTF8 ("\xd0\xa3\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd0\xbd\xd1\x8c"); // Level
+            case 4: return juce::String::fromUTF8 ("\xd0\x81\xd0\xbb\xd0\xba\xd0\xb0"); // Fir tree
+            case 5: return juce::String::fromUTF8 ("\xc3\x89" "chelle"); // Scale
+            case 6: return juce::String::fromUTF8 ("\xc3\x9c" "bersicht"); // Overview
+            default: return {};
         }
     }
 
@@ -61,20 +65,32 @@ struct EmptyGridSource final : telescope::a11yui::GridSource
 };
 }
 
-TEST_CASE ("a11y: Shift+Cyrillic letter searches backwards by Cyrillic initial (KEY-06)", "[telescope][a11y]")
+TEST_CASE ("a11y: Initial search supports Cyrillic and accented Latin letters (KEY-06)", "[telescope][a11y]")
 {
     CyrillicGridSource src;
     telescope::a11yui::A11yGrid grid;
     grid.setSource (&src);
-    grid.setCursor (0, 3, false);   // Уровень
+    grid.setCursor (0, 3, false);
 
-    // On a Russian layout, Shift+physical 'B' produces keyCode 'B' and textCharacter U+0411 ('Б').
-    const juce::KeyPress shiftCyrillicB ('B', juce::ModifierKeys::shiftModifier, (juce::juce_wchar) 0x0411);
-    REQUIRE (grid.keyPressed (shiftCyrillicB));
-    REQUIRE (grid.row() == 2);   // Бас
+    REQUIRE (grid.keyPressed (juce::KeyPress ('B', {}, 0x0431)));
+    REQUIRE (grid.row() == 0);
 
+    grid.setCursor (0, 3, false);
+    // Shift must search backwards using the Cyrillic text, not the Latin key code.
+    const juce::KeyPress shiftCyrillicB ('B', juce::ModifierKeys::shiftModifier, 0x0411);
     REQUIRE (grid.keyPressed (shiftCyrillicB));
-    REQUIRE (grid.row() == 0);   // Баланс
+    REQUIRE (grid.row() == 2);
+    REQUIRE (grid.keyPressed (shiftCyrillicB));
+    REQUIRE (grid.row() == 0);
+
+    REQUIRE (grid.keyPressed (juce::KeyPress ('E', {}, 0x0443)));
+    REQUIRE (grid.row() == 3);
+    REQUIRE (grid.keyPressed (juce::KeyPress (0x0401, {}, 0x0451)));
+    REQUIRE (grid.row() == 4);
+    REQUIRE (grid.keyPressed (juce::KeyPress (0x00C9, {}, 0x00E9)));
+    REQUIRE (grid.row() == 5);
+    REQUIRE (grid.keyPressed (juce::KeyPress (0x00DC, {}, 0x00FC)));
+    REQUIRE (grid.row() == 6);
 }
 
 TEST_CASE ("a11y: Left and Right arrows adjust the value in edit mode", "[telescope][a11y]")

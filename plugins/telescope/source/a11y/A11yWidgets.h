@@ -405,18 +405,29 @@ private:
         speakCurrent (withGroup && grp != oldG);
     }
 
+    static juce::juce_wchar foldInitial (juce::juce_wchar c)
+    {
+        // Fold common initials even when the C locale only lowercases ASCII.
+        if ((c >= 0x0041 && c <= 0x005A) || (c >= 0x00C0 && c <= 0x00D6)
+            || (c >= 0x00D8 && c <= 0x00DE) || (c >= 0x0410 && c <= 0x042F))
+            return c + 0x20;
+        if (c == 0x0401)
+            return 0x0451;
+        return juce::CharacterFunctions::toLowerCase (c);
+    }
+
     void searchByInitial (juce::juce_wchar initial, int direction)
     {
         if (source == nullptr || source->groupCount() <= 0) return;
         const int rows = source->rowCount (grp);
         if (rows <= 0) return;
-        const auto target = juce::CharacterFunctions::toLowerCase (initial);
+        const auto target = foldInitial (initial);
         for (int distance = 1; distance <= rows; ++distance)
         {
             int index = (rw + direction * distance) % rows;
             if (index < 0) index += rows;
             const auto name = source->rowName (grp, index).trimStart();
-            if (name.isNotEmpty() && juce::CharacterFunctions::toLowerCase (name[0]) == target)
+            if (name.isNotEmpty() && foldInitial (name[0]) == target)
             {
                 moveTo (grp, index, false);
                 return;
