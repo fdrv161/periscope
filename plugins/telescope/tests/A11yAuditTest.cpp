@@ -164,6 +164,12 @@ TEST_CASE ("a11y: setUiLensIndex updates state without host automation (PAR-05) 
     restored.setStateInformation (state.getData(), (int) state.getSize());
     REQUIRE (restored.uiLensIndex() == (int) telescope::LensId::spectrogram);
     REQUIRE (restored.apvts.getParameter ("lens")->getCurrentValueAsText() == "SPECTROGRAM");
+
+    restored.setUiLensIndex ((int) telescope::LensId::verdict);
+    REQUIRE (restored.uiLensIndex() == (int) telescope::LensId::verdict);
+    REQUIRE (restored.apvts.getRawParameterValue ("lens")->load() == (int) telescope::LensId::spectrogram);
+    restored.setStateInformation (state.getData(), (int) state.getSize());
+    REQUIRE (restored.uiLensIndex() == (int) telescope::LensId::spectrogram);
 }
 
 TEST_CASE ("a11y: setUiLensIndex survives PresetManager::saveUser and ABState::toggle (PAR-05)", "[telescope][a11y]")
@@ -184,7 +190,16 @@ TEST_CASE ("a11y: setUiLensIndex survives PresetManager::saveUser and ABState::t
 
     proc.setUiLensIndex (0);
     REQUIRE (proc.uiLensIndex() == 0);
-    pm.applyUserFile (tmp.getChildFile ("LensRoundTrip.preset"));
+    const auto presetFile = tmp.getChildFile ("LensRoundTrip.preset");
+    proc.presets().applyUserFile (presetFile);
+    REQUIRE (proc.uiLensIndex() == spectrumIdx);
+
+    // Reload with the cached lens and tree already matching the preset, but not the UI parameter.
+    proc.setUiLensIndex (verdictIdx);
+    REQUIRE (proc.uiLensIndex() == verdictIdx);
+    REQUIRE (proc.apvts.getRawParameterValue ("lens")->load() == spectrumIdx);
+    REQUIRE ((float) proc.apvts.state.getChildWithProperty ("id", "lens").getProperty ("value") == spectrumIdx);
+    proc.presets().applyUserFile (presetFile);
     REQUIRE (proc.uiLensIndex() == spectrumIdx);
 
     // Verify A/B toggle snapshots and restores the lens chosen via setUiLensIndex.

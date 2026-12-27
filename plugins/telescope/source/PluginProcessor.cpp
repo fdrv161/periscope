@@ -388,6 +388,14 @@ void TelescopeProcessor::setUiLensIndex (int index)
         param->setValue (param->convertTo0to1 ((float) index));
 }
 
+void TelescopeProcessor::syncUiParametersFromState()
+{
+    // APVTS may skip the update when its cached value already matches the restored lens.
+    const auto lensNode = apvts.state.getChildWithProperty ("id", "lens");
+    if (lensNode.hasType ("PARAM") && lensNode.hasProperty ("value"))
+        setUiLensIndex (juce::roundToInt ((float) lensNode.getProperty ("value")));
+}
+
 juce::ValueTree TelescopeProcessor::copyStateWithUiLens()
 {
     auto state = apvts.copyState();

@@ -342,6 +342,7 @@ protected:
     void prepareEngine (const juce::dsp::ProcessSpec& spec) override;
     // Periscope (audit M3): A/B and user presets replace the whole state; the engine must hear about it.
     void stateReplaced() override { syncLensSettings(); }
+    void syncUiParametersFromState() override;
     // Periscope (audit PAR-05): getStateInformation, PresetManager and ABState all include the UI lens index.
     juce::ValueTree copyPluginState() override { return copyStateWithUiLens(); }
     // Periscope: an analyser never changes the sound (In, Out and In Phase of the base are inert here).

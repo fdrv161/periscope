@@ -96,6 +96,9 @@ protected:
     // Push it to the engine here (the host's setStateInformation is the plugin's own override).
     virtual void stateReplaced() {}
 
+    // Restore UI-only parameters after any whole-state replacement, without notifying the host.
+    virtual void syncUiParametersFromState() {}
+
     // PLUGIN (opcional) · Periscope (audit PAR-05): returns a detached state snapshot for getStateInformation,
     // user preset saving and A/B snapshots (lets plugins sync UI-only state without notifying the host).
     virtual juce::ValueTree copyPluginState() { return apvts.copyState(); }

@@ -34,8 +34,13 @@ PluginProcessorBase::PluginProcessorBase (PrivateTag, juce::String pn,
 
     // Periscope (audit M3): whole-state replacements reach the plugin. Virtual dispatch happens at call time,
     // long after construction, so the plugin's override runs.
-    abState.onStateReplaced       = [this] { stateReplaced(); };
-    presetManager.onStateReplaced = [this] { stateReplaced(); };
+    const auto onStateReplaced = [this]
+    {
+        syncUiParametersFromState();
+        stateReplaced();
+    };
+    abState.onStateReplaced       = onStateReplaced;
+    presetManager.onStateReplaced = onStateReplaced;
     abState.copyStateFn           = [this] { return copyPluginState(); };
     presetManager.copyStateFn     = [this] { return copyPluginState(); };
 }
@@ -222,6 +227,7 @@ void PluginProcessorBase::setStateInformation (const void* data, int sizeInBytes
             auto tree = juce::ValueTree::fromXml (*xml);
             // const int stateVersion = (int) tree.getProperty ("stateVersion", 1); // ramificar al migrar
             apvts.replaceState (tree);
+            syncUiParametersFromState();
             abState.resync();   // Periscope (audit M3): A/B compares from the restored project, not from construction
         }
 }
