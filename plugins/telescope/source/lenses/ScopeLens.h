@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+#include <vector>
 #include "analysis/ScopeFrame.h"
 #include "lenses/Lens.h"
 #include "lenses/Look.h"
@@ -293,11 +294,10 @@ private:
 
     ScopeFrame   scope {};        // último ScopeFrame leído (copia: la lente lo dibuja a su ritmo)
     float        corr = 0.0f, width = 0.0f, balanceDb = 0.0f, monoLossDb = 0.0f, windowSec = 0.0f;
-    static constexpr size_t kCorrHistory = 100;   // accessibility: 10 seconds at ten values a second
-    static constexpr float  kQuietCorr   = 2.0f;  // Periscope: a quiet moment in corrHistory (outside -1..+1)
-    bool isQuiet() const;                         // Periscope: as paintStereoNumbers decides "no signal"
-    std::vector<float> corrHistory;
-    juce::uint32 corrLastMs = 0;
+    void updateReadings (const AnalysisFrame&);
+    bool isQuiet() const;
+    bool stereoHasSignal = false;
+    std::vector<float> corrSnapshot;
     float        dispCorr = 0.0f;   // el correlímetro se suaviza; los demás números son lectura directa
     // Auto-escala del Lissajous: el anillo exterior = el PICO del hop (suavizado, ataque rápido / caída
     // lenta como un medidor de picos). Sin esto una mezcla a -20 dBFS pico se dibuja como un punto en el

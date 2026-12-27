@@ -114,6 +114,7 @@ public:
     // ===== 55: el ring de la historia por segundo (lente 13). Se engancha igual que el de arriba.
     void setSecondHistory (SecondHistory* p) noexcept { secondHistory = p; }
     void setCorrelationHistory (CorrelationHistory* p) noexcept { corrHistory = p; }   // Periscope
+    void setShortCorrelationHistory (ShortCorrelationHistory* p) noexcept { shortCorrHistory = p; }
 
     // La carga y el borrado los hace el message thread (el usuario soltó un archivo); adentro, el módulo
     // los protege con su propia CriticalSection. Ver analysis/modules/Reference.h.
@@ -146,6 +147,7 @@ private:
     // Periscope: crest factor accumulators since the reset (worker thread only; cleared in doReset).
     float  crestPeakL = 0.0f, crestPeakR = 0.0f;
     double crestSumL = 0.0, crestSumR = 0.0, crestCountL = 0.0, crestCountR = 0.0;
+    ShortCorrelationHistory* shortCorrHistory = nullptr;
     // Periscope: the second being summed for the correlation history (ten hops make one second).
     CorrelationHistory* corrHistory = nullptr;
     double corrLL = 0.0, corrRR = 0.0, corrLR = 0.0;
@@ -157,7 +159,7 @@ private:
     int                hopFill = 0;
 
     Loudness loudness;   // sólo corre si kLoudness está en la máscara (lente a demanda)
-    Stereo   stereo;     // ídem con kStereo
+    Stereo   stereo;     // Always measures; only captures a ScopeFrame with kStereo.
     // El espectro NO se alimenta por hops de 100 ms: se le pasa lo que se drena del bus (cada ≤ 2 ms),
     // y él decide sus propias posiciones de frame. Ver el comentario de run().
     Spectrum spectrum;

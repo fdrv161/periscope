@@ -153,4 +153,43 @@ private:
     std::array<float, kCapacity> seconds {};
     int writePos = 0;
 };
+
+// One correlation reading per 100 ms hop, including silent hops.
+class ShortCorrelationHistory
+{
+public:
+    static constexpr int   kCapacity = 100;
+    static constexpr float kSilent   = 2.0f;
+
+    void push (float c) noexcept
+    {
+        const juce::SpinLock::ScopedLockType sl (lock);
+        hops[(size_t) (writePos % kCapacity)] = c;
+        ++writePos;
+    }
+
+    void clear() noexcept
+    {
+        const juce::SpinLock::ScopedLockType sl (lock);
+        writePos = 0;
+    }
+
+    // Copy the latest entries, oldest first, without allocating under the lock.
+    int snapshot (std::vector<float>& dst, int count) const
+    {
+        count = juce::jlimit (0, kCapacity, count);
+        dst.reserve ((size_t) count);
+        const juce::SpinLock::ScopedLockType sl (lock);
+        const int n = (int) juce::jmin (writePos, (long long) count);
+        dst.resize ((size_t) n);
+        for (int i = 0; i < n; ++i)
+            dst[(size_t) i] = hops[(size_t) ((writePos - n + i) % kCapacity)];
+        return n;
+    }
+
+private:
+    mutable juce::SpinLock lock;
+    std::array<float, kCapacity> hops {};
+    long long writePos = 0;
+};
 }

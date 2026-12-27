@@ -59,6 +59,7 @@ TelescopeProcessor::TelescopeProcessor()
     analysisThread.setReferenceOutput (&refFrames);
     analysisThread.setSecondHistory (&seconds);
     analysisThread.setCorrelationHistory (&corrSeconds);
+    analysisThread.setShortCorrelationHistory (&shortCorrHops);
     syncLensSettings();
 }
 

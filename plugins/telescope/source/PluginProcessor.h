@@ -87,6 +87,7 @@ public:
     const LoudnessHistory&       loudnessHistory() const noexcept { return history; }
     const ClipHistory&           clipHistory() const noexcept     { return clips; }
     const CorrelationHistory&    correlationHistory() const noexcept { return corrSeconds; }   // Periscope
+    const ShortCorrelationHistory& shortCorrelationHistory() const noexcept { return shortCorrHops; }
     // ===== 55: la historia POR SEGUNDO (lente VERDICT). 10 minutos a 1 Hz desde el último RESET.
     const SecondHistory&         secondHistory() const noexcept   { return seconds; }
 
@@ -370,6 +371,7 @@ private:
     LoudnessHistory             history;
     ClipHistory                 clips;
     CorrelationHistory          corrSeconds;   // Periscope: before analysisThread, which writes into it
+    ShortCorrelationHistory     shortCorrHops;
     SecondHistory               seconds;   // ===== 55: ~228 KB, el precio de poder decir "entre 0:20 y 0:35"
     AnalysisThread              analysisThread { bus, frames, history, &scopeFrames, &clips,
                                                  &spectrumFrames, &spectrogramRing,

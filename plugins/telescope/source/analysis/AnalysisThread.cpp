@@ -183,6 +183,7 @@ void AnalysisThread::doReset()
     crestPeakL = crestPeakR = 0.0f;
     crestSumL = crestSumR = crestCountL = crestCountR = 0.0;
     if (corrHistory != nullptr) corrHistory->clear();
+    if (shortCorrHistory != nullptr) shortCorrHistory->clear();
     corrLL = corrRR = corrLR = 0.0; corrHops = 0; corrBadSecond = false;
     clipsThisSecond = 0;
     hopsThisSecond  = 0;
@@ -253,7 +254,7 @@ void AnalysisThread::feedSpectrum (int n)
 
     if (! on) { spectrumWasOn = false; bandsWasOn = false; spectrum.setFrameSink (nullptr); return; }
 
-    // Flanco de subida: el ring de muestras y los promedios arrancan de cero (mismo criterio que Stereo).
+    // Restart the spectrum ring and averages when spectrum analysis resumes.
     if (! spectrumWasOn)
     {
         spectrum.reset();
@@ -261,9 +262,8 @@ void AnalysisThread::feedSpectrum (int n)
         spectrumWasOn = true;
     }
 
-    // El sink se engancha SÓLO con la máscara puesta: sin él, el módulo no paga las transformadas extra
-    // de L y R. Y al reactivarse, la ventana por banda arranca limpia (misma regla del 49 que Stereo:
-    // el primer número tras volver no puede mezclar hasta tres segundos de audio de antes de apagarse).
+    // Attach the sink only on demand to avoid extra L/R transforms. Clear the band's window on resume
+    // so old audio is not mixed with newly analysed audio.
     if (bandsOn != bandsWasOn)
     {
         bandsWasOn = bandsOn;
@@ -420,16 +420,9 @@ void AnalysisThread::processHop()
         }
     }
 
-    // FLANCO DE SUBIDA de cada módulo con VENTANA DESLIZANTE: al reactivarse hay que limpiarle el ring.
-    // Si no, el primer número tras volver a la lente mezcla hasta un segundo de audio de ANTES de apagarse
-    // con el de ahora: el correlímetro diría +1 sobre una señal que ya es -1 (LOW del revisor del 49).
-    // `loudness` NO se limpia acá a propósito: es el módulo que acumula desde el reset y ya no se apaga
-    // (kAlwaysOnModules); limpiarlo sería tirar el integrado.
+    // Restart on-demand CQT when it resumes; the lightweight stereo window never goes idle.
     const juce::uint32 rising = f.enabledModules & ~lastEnabledMask;
     lastEnabledMask = f.enabledModules;
-    if ((rising & kStereo) != 0) stereo.reset();
-    // El CQT también tiene ventana deslizante (hasta 1.24 s en el bin grave) y acumuladores desde el
-    // reset (el % del tiempo de la tonalidad): al volver a la lente, arranca limpio.
     if ((rising & kCqt) != 0) { cqt.reset(); lastCqtEmitted = 0; }
 
     // ===== 55: se limpian ANTES de cada hop. Si kLoudness estuviera apagado (hoy no puede: es
@@ -502,27 +495,28 @@ void AnalysisThread::processHop()
         }
     }
 
-    // ESTÉREO de banda ancha. Los buffers de onda van por su propio TripleBuffer (~40 KB): meterlos en el
-    // AnalysisFrame haría que las otras 12 lentes copien un osciloscopio que no dibujan.
-    if ((f.enabledModules & kStereo) != 0)
+    // Keep broadband readings warm, but generate the display buffers only on demand.
+    const bool needScope = (f.enabledModules & kStereo) != 0;
+    stereo.setWindowMs (stereoWindowMs.load (std::memory_order_acquire));
+    stereo.process (hopL.data(), hopR.data(), hopSamples, needScope);
+
+    const auto s = stereo.result();
+    f.corr            = s.corr;
+    f.width           = s.width;
+    f.balanceDb       = s.balanceDb;
+    f.monoLossDb      = s.monoLossDb;
+    f.stereoWindowSec = s.windowSeconds;
+    f.stereoHasSignal = s.hasSignal;
+
+    if (shortCorrHistory != nullptr)
+        shortCorrHistory->push (f.stereoHasSignal ? f.corr : ShortCorrelationHistory::kSilent);
+
+    if (needScope && scopeFrames != nullptr)
     {
-        stereo.setWindowMs (stereoWindowMs.load (std::memory_order_acquire));
-        stereo.process (hopL.data(), hopR.data(), hopSamples);
-
-        const auto s = stereo.result();
-        f.corr            = s.corr;
-        f.width           = s.width;
-        f.balanceDb       = s.balanceDb;
-        f.monoLossDb      = s.monoLossDb;
-        f.stereoWindowSec = s.windowSeconds;
-
-        if (scopeFrames != nullptr)
-        {
-            auto& slot = scopeFrames->writeSlot();
-            slot = stereo.scope();
-            slot.timeSeconds = analysedSeconds;
-            scopeFrames->publish();
-        }
+        auto& slot = scopeFrames->writeSlot();
+        slot = stereo.scope();
+        slot.timeSeconds = analysedSeconds;
+        scopeFrames->publish();
     }
 
     // ESTÉREO POR BANDA. Los 30×4 números viajan en el AnalysisFrame (son 480 bytes, no 130 KB como la

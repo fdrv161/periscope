@@ -45,6 +45,10 @@ DynamicsLens::DynamicsLens (TelescopeProcessor& p) : Lens (30), processor (p)
     threshold.setMouseClickGrabsKeyboardFocus (false);
 
     timelineBuf.reserve ((size_t) kTimelineSeconds);
+
+    // Seed the readouts and the PSR display before the first timer tick.
+    advanceFrame();
+    dispPsr = psrValid ? psr : 0.0f;
 }
 
 DynamicsLens::~DynamicsLens()

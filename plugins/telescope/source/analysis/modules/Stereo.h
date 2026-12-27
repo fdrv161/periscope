@@ -61,8 +61,8 @@ public:
     void setWindowMs (int ms) noexcept;
     int  windowMs() const noexcept { return windowHops * 100; }
 
-    // Acepta CUALQUIER n: los hops se arman adentro (ver la nota de determinismo del encabezado).
-    void process (const float* L, const float* R, int n);
+    // Accepts any block size. Scope capture needs a full hop with buildScopeFrame enabled.
+    void process (const float* L, const float* R, int n, bool buildScopeFrame = true);
 
     Result            result() const noexcept { return current; }
     const ScopeFrame& scope()  const noexcept { return currentScope; }
@@ -73,7 +73,7 @@ public:
 private:
     struct HopSums { double ll = 0.0, rr = 0.0, lr = 0.0, mm = 0.0, ss = 0.0; };
 
-    void finishHop();
+    void finishHop (bool buildScopeFrame);
     void buildScope();
 
     // ===== 56 ===== la envolvente por dirección del HEMISFERIO. Se llena desde buildScope() con las
@@ -89,6 +89,7 @@ private:
 
     HopSums acc;                       // el hop en curso
     int     fill = 0;
+    bool    scopeHopComplete = true;
 
     std::vector<float> hopL, hopR;     // el hop crudo (lo necesita el ScopeFrame)
 

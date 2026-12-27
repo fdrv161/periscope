@@ -29,6 +29,9 @@ LoudnessLens::LoudnessLens (TelescopeProcessor& p) : Lens (30), processor (p)
 {
     setSettleHold (90);   // 3 s de repintado tras el último cambio: la historia sigue corriendo
     historyBuf.reserve ((size_t) kHistoryPoints);
+
+    // Seed live readouts and the history graph before the first timer tick.
+    advanceFrame();
 }
 
 //======================================================================================== geometría

@@ -24,6 +24,9 @@ juce::String fmt2 (float v) { return juce::String (v, 2); }
 ScopeLens::ScopeLens (TelescopeProcessor& p) : Lens (30), processor (p)
 {
     setSettleHold (30);   // 1 s más de repintado tras el último cambio: que la estela alcance a apagarse
+    updateReadings (processor.analysis().read());
+    dispCorr = corr;
+    hemi.reset();
 }
 
 //======================================================================================== 56: settings
@@ -800,11 +803,13 @@ void ScopeLens::paintStereoNumbers (juce::Graphics& g, juce::Rectangle<int> area
 {
     if (area.getWidth() < 120 || area.getHeight() < 18) return;
     const auto m = look::metricsFor (getWidth());
-    const bool quiet = scope.xyCount <= 0 || gonioPeak <= kGonioMinPeak + 1.0e-6f;
+    const bool quiet = isQuiet();
 
     // El cuarto es el PORCENTAJE FUERA DE FASE, que es el número que el plegado del semicírculo obliga a
     // decir: lo que antes se leía como "mirá cuánto hay abajo de la base" ahora se lee como una cifra.
     const float outPct = outOfPhasePercent();
+    const auto outValue = scope.xyCount > 0 ? juce::String (outPct, outPct < 10.0f ? 1 : 0) + " %"
+                                            : juce::String ("--");
     constexpr int kCells = 4;
     const int cell = area.getWidth() / kCells;
     const struct { strings::Key k; juce::String v; juce::Colour tint; } cells[kCells] = {
@@ -813,7 +818,7 @@ void ScopeLens::paintStereoNumbers (juce::Graphics& g, juce::Rectangle<int> area
           std::abs (balanceDb) > 3.0f ? look::caution : look::txtPrimary },
         { strings::Key::monoLoss,   juce::String (monoLossDb, 1) + " dB",
           monoLossDb < -3.0f ? look::alert : look::txtPrimary },
-        { strings::Key::outOfPhase, juce::String (outPct, outPct < 10.0f ? 1 : 0) + " %",
+        { strings::Key::outOfPhase, outValue,
           outPct > 5.0f ? look::alert : look::txtPrimary },
     };
 
@@ -963,30 +968,29 @@ bool sameHop (const ScopeFrame& a, const ScopeFrame& b) noexcept
 bool movedBy (float now, float before, float eps) noexcept { return std::abs (now - before) > eps; }
 }
 
+void ScopeLens::updateReadings (const AnalysisFrame& f)
+{
+    corr            = f.corr;
+    width           = f.width;
+    balanceDb       = f.balanceDb;
+    monoLossDb      = f.monoLossDb;
+    windowSec       = f.stereoWindowSec;
+    stereoHasSignal = f.stereoHasSignal;
+    processor.shortCorrelationHistory().snapshot (corrSnapshot, ShortCorrelationHistory::kCapacity);
+}
+
 bool ScopeLens::advanceFrame()
 {
     const auto& f = processor.analysis().read();
-    // Las lecturas finas (WIDTH / BALANCE / MONO LOSS / ventana) se escriben con dos decimales.
+    // The readouts also change when signal arrives before the first scope frame.
     const bool numbersMoved = movedBy (f.width, width, 1.0e-3f) || movedBy (f.balanceDb, balanceDb, 1.0e-3f)
-                           || movedBy (f.monoLossDb, monoLossDb, 1.0e-3f) || f.stereoWindowSec != windowSec;
-    corr       = f.corr;
-    width      = f.width;
-    balanceDb  = f.balanceDb;
-    monoLossDb = f.monoLossDb;
-    windowSec  = f.stereoWindowSec;
-
-    // Accessibility: the correlation of the last 10 seconds, ten values a second. A sighted user does not read one
-    // needle position but where the needle stays; held still while the analysis is paused.
-    const auto nowMs = juce::Time::getMillisecondCounter();
-    if (! processor.isAnalysisPaused() && nowMs - corrLastMs >= 100)
-    {
-        corrLastMs = nowMs;
-        corrHistory.push_back (isQuiet() ? kQuietCorr : corr);   // Periscope: quiet moments are not "very wide"
-        if (corrHistory.size() > kCorrHistory) corrHistory.erase (corrHistory.begin());
-    }
+                           || movedBy (f.monoLossDb, monoLossDb, 1.0e-3f) || f.stereoWindowSec != windowSec
+                           || f.stereoHasSignal != stereoHasSignal;
+    updateReadings (f);
 
     const auto& s = processor.scope().read();
-    const bool  fresh = s.timeSeconds != lastFrameTime;
+    // Ignore buffers left over from an earlier visit while scope capture is still off.
+    const bool fresh = s.timeSeconds != lastFrameTime && (s.xyCount <= 0 || (f.enabledModules & kStereo) != 0);
     bool hopChanged = false;
     if (fresh) { hopChanged = ! sameHop (scope, s); scope = s; lastFrameTime = s.timeSeconds; }
 
@@ -1152,7 +1156,9 @@ juce::String ScopeLens::a11yRowValue (int group, int row) const
         case srWidth:      return spoken::trimmed (width, 2);
         case srBalance:    return spoken::balance (balanceDb);
         case srMonoLoss:   return spoken::trimmed (monoLossDb, 1) + a11ytext::T (" dB");
-        case srOutOfPhase: return juce::String (juce::roundToInt (outOfPhasePercent())) + a11ytext::T (" percent");
+        case srOutOfPhase: return scope.xyCount > 0
+                               ? juce::String (juce::roundToInt (outOfPhasePercent())) + a11ytext::T (" percent")
+                               : juce::String (a11ytext::T ("no reading yet"));
         case srWindow:     return juce::String (juce::roundToInt (windowSec * 1000.0f)) + a11ytext::T (" ms");
         default:           return {};
     }
@@ -1188,18 +1194,14 @@ juce::String ScopeLens::a11yCorrHistoryValue() const
 // the time below zero and the lowest value follow.
 juce::String ScopeLens::a11yPictureValue() const
 {
-    // Periscope: quiet moments are kept out (they are marked kQuietCorr): the screen shows an empty goniometer there,
-    // and the engine's correlation of 0 would have read as "very wide".
+    if (! stereoHasSignal) return a11ytext::T ("no signal");
+
+    // Exclude silent hops so they are not described as very wide stereo.
     std::vector<float> v;
-    for (auto c : corrHistory) if (c <= 1.0f) v.push_back (c);
-    if (v.empty())
-    {
-        if (isQuiet()) return a11ytext::T ("no signal");
-        v.push_back (corr);
-    }
-    std::vector<float> sorted (v);
-    std::sort (sorted.begin(), sorted.end());
-    const float median = sorted[sorted.size() / 2];
+    for (auto c : corrSnapshot) if (c != ShortCorrelationHistory::kSilent) v.push_back (c);
+    if (v.empty()) v.push_back (corr);
+    std::sort (v.begin(), v.end());
+    const float median = v[v.size() / 2];
 
     // Periscope: one channel alone is a line at 45 degrees on screen, not a wide cloud; a much quieter copy in the other
     // channel is a line leaning to one side, not "almost mono". The balance says which (+ is the right side louder).
@@ -1219,13 +1221,13 @@ juce::String ScopeLens::a11yPictureValue() const
     const auto secs = spoken::duration (std::round ((double) v.size() / 10.0));
     return t + ", "
          + a11ytext::TF ("over {0}: below zero {1} percent of the time, lowest {2}",
-                         { secs, juce::String (pct), spoken::trimmed (sorted.front(), 2) });
+                         { secs, juce::String (pct), spoken::trimmed (v.front(), 2) });
 }
 
 // Periscope: the same "quiet" as paintStereoNumbers, which writes "no signal" in its cells.
 bool ScopeLens::isQuiet() const
 {
-    return scope.xyCount <= 0 || gonioPeak <= kGonioMinPeak + 1.0e-6f;
+    return scope.xyCount <= 0 ? ! stereoHasSignal : gonioPeak <= kGonioMinPeak + 1.0e-6f;
 }
 
 // In Hemisphere mode the screen shows how much energy sits in each pan direction: the filled half circle, its
@@ -1234,6 +1236,9 @@ bool ScopeLens::isQuiet() const
 // In phase only: what is out of phase has its own row (Out of phase energy), as it has its own lower half on screen.
 juce::String ScopeLens::a11yDirectionsValue() const
 {
+    if (scope.xyCount <= 0)
+        return a11ytext::T (stereoHasSignal ? "no reading yet" : "no signal");
+
     // 0 degrees is left only, 90 the centre, 180 right only; on screen the angle is linear in pan.
     const auto panOf = [] (int deg) { return (float) (deg - 90) / 90.0f; };
     double energy[kHemiRays] {}, total = 0.0;

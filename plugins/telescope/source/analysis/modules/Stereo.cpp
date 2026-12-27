@@ -35,6 +35,7 @@ void Stereo::reset()
 {
     acc  = {};
     fill = 0;
+    scopeHopComplete = true;
     ring.fill ({});
     ringWrite      = 0;
     hopsCompleted  = 0;
@@ -50,7 +51,7 @@ void Stereo::setWindowMs (int ms) noexcept
     windowHops = hops;
 }
 
-void Stereo::process (const float* L, const float* R, int n)
+void Stereo::process (const float* L, const float* R, int n, bool buildScopeFrame)
 {
     for (int i = 0; i < n; ++i)
     {
@@ -65,15 +66,22 @@ void Stereo::process (const float* L, const float* R, int n)
         acc.mm += m * m;
         acc.ss += s * s;
 
-        hopL[(size_t) fill] = L[i];
-        hopR[(size_t) fill] = R[i];
+        if (buildScopeFrame)
+        {
+            hopL[(size_t) fill] = L[i];
+            hopR[(size_t) fill] = R[i];
+        }
+        else
+        {
+            scopeHopComplete = false;
+        }
 
         if (++fill == hop)
-            finishHop();
+            finishHop (buildScopeFrame);
     }
 }
 
-void Stereo::finishHop()
+void Stereo::finishHop (bool buildScopeFrame)
 {
     ring[(size_t) (ringWrite % kMaxWindowHops)] = acc;
     ++ringWrite;
@@ -114,7 +122,10 @@ void Stereo::finishHop()
     }
 
     current = out;
-    buildScope();
+    // A caller can enable capture halfway into a hop; never build from a partial capture.
+    if (buildScopeFrame && scopeHopComplete)
+        buildScope();
+    scopeHopComplete = true;
 }
 
 // Los buffers que dibuja SCOPE. Se arman una vez por hop (10 Hz), no por frame de video.

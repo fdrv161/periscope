@@ -15,7 +15,7 @@ enum ModuleBit : juce::uint32
 {
     kLoudness  = 1u << 0,
     kSpectrum  = 1u << 1,   // reservado (prompt 50)
-    kStereo    = 1u << 2,   // reservado (prompts 49/51)
+    kStereo    = 1u << 2,   // enables scope capture, not the lightweight stereo readings
     kCqt       = 1u << 3,   // reservado (prompt 52)
     kField     = 1u << 4,   // reservado (prompt 53)
     kReference = 1u << 5,   // reservado (prompt 54)
@@ -59,7 +59,7 @@ struct AnalysisFrame
     juce::uint32 droppedSamples = 0;   // muestras que el bus tuvo que descartar (UI: "análisis atrasado")
     juce::uint32 enabledModules = 0;   // máscara efectiva con la que se calculó este frame
 
-    // ---- prompt 49 · módulo Stereo de banda ancha (kStereo). Ver analysis/modules/Stereo.h ----
+    // Broadband readings are available even without scope capture. See analysis/modules/Stereo.h.
     float corr       = 0.0f;   // ΣLR / √(ΣLL·ΣRR)                         +1 mono · 0 sin correlación · -1 fuera de fase
     float width      = 0.0f;   // √(ΣSS/ΣMM)                               0 mono · 1 independientes · tope 10
     float balanceDb  = 0.0f;   // 10·log10(ΣRR/ΣLL), clampeado a ±60       + = R más fuerte
@@ -127,9 +127,9 @@ struct AnalysisFrame
     float shortTermPartial = kSilenceDb;   // LUFS sobre la ventana de 3 s INCOMPLETA
 
     // Periscope: the classic crest factor since the reset, sample peak over AES17 RMS (a sine reads 0 dB), the louder
-    // of the two channels. Hops quieter than -70 dBFS RMS are left out, so pauses do not inflate it. At the end of
-    // the struct, as the header asks.
+    // of the two channels. Hops quieter than -70 dBFS RMS are left out, so pauses do not inflate it.
     float crestDb    = 0.0f;
     bool  crestValid = false;
+    bool  stereoHasSignal = false;
 };
 }
