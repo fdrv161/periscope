@@ -1,4 +1,5 @@
 #include "lenses/ScopeLens.h"
+#include "a11y/ReferenceCompare.h"
 #include "a11y/SpokenFormat.h"
 #include "PluginProcessor.h"
 #include "lenses/Look.h"
@@ -1161,12 +1162,25 @@ juce::String ScopeLens::a11yRowValue (int group, int row) const
     // "0 dB" would read as a measured mono mix.
     if (isQuiet() && (row == srCorr || row == srWidth || row == srBalance || row == srMonoLoss || row == srOutOfPhase))
         return a11ytext::T ("no signal");
+    using referenceCompare::Unit;
+    const auto ref = processor.referenceSummary();
+    const auto delta = [&] (float value, float reference, Unit unit, int decimals)
+    {
+        return ref.valid && ref.stereoValid && stereoHasSignal
+                 ? referenceCompare::shortDelta (value, reference, unit, decimals) : juce::String{};
+    };
     switch (row)
     {
-        case srCorr:       return spoken::correlation (corr);
-        case srWidth:      return spoken::trimmed (width, 2);
+        case srCorr:
+            if (! std::isfinite (corr)) return a11ytext::T ("no reading yet");
+            return spoken::correlation (corr) + delta (corr, ref.corr, Unit::none, 2);
+        case srWidth:
+            if (! std::isfinite (width)) return a11ytext::T ("no reading yet");
+            return spoken::trimmed (width, 2) + delta (width, ref.width, Unit::none, 2);
         case srBalance:    return spoken::balance (balanceDb);
-        case srMonoLoss:   return spoken::trimmed (monoLossDb, 1) + a11ytext::T (" dB");
+        case srMonoLoss:
+            if (! std::isfinite (monoLossDb)) return a11ytext::T ("no reading yet");
+            return spoken::dB (monoLossDb) + delta (monoLossDb, ref.monoLossDb, Unit::db, 1);
         case srOutOfPhase: return scope.xyCount > 0
                                ? juce::String (juce::roundToInt (outOfPhasePercent())) + a11ytext::T (" percent")
                                : juce::String (a11ytext::T ("no reading yet"));

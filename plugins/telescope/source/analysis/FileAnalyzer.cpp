@@ -10,6 +10,41 @@ namespace
 // Plazo de gracia de cancel(). El worker chequea la salida una vez por bloque de 4 096 muestras, o sea
 // ~85 µs de trabajo real: sale enseguida. El plazo existe para que un I/O trabado no cuelgue la UI.
 constexpr int kCancelGraceMs = 2000;
+
+ReferenceSummary makeSummary (const FileAnalysis& a)
+{
+    ReferenceSummary s;
+    if (! a.valid) return s;
+
+    const auto finiteOr = [] (float value, float fallback)
+    {
+        return std::isfinite (value) ? value : fallback;
+    };
+    s.valid = true;
+    s.name = a.name;
+    s.integratedLufs = finiteOr (a.integratedLufs, kSilenceDb);
+    s.shortTermMax = finiteOr (a.shortTermMax, kSilenceDb);
+    s.lraValid = hasLraReading (a.shortTermMax, a.lra);
+    if (s.lraValid) s.lra = a.lra;
+    s.truePeakDbtp = finiteOr (a.truePeakDbtp, kSilenceDb);
+    const float plr = s.truePeakDbtp - s.integratedLufs;
+    s.plrValid = s.integratedLufs > kSilenceDb && s.truePeakDbtp > kSilenceDb && std::isfinite (plr);
+    if (s.plrValid) s.plrDb = plr;
+    s.psrValid = a.psrValid && std::isfinite (a.psrDb);
+    if (s.psrValid) s.psrDb = a.psrDb;
+    s.crestValid = a.crestValid && std::isfinite (a.crestDb);
+    if (s.crestValid) s.crestDb = a.crestDb;
+    s.stereoValid = a.stereoValid && std::isfinite (a.corr) && std::isfinite (a.width)
+                                  && std::isfinite (a.balanceDb) && std::isfinite (a.monoLossDb);
+    if (s.stereoValid)
+    {
+        s.corr = a.corr;
+        s.width = a.width;
+        s.balanceDb = a.balanceDb;
+        s.monoLossDb = a.monoLossDb;
+    }
+    return s;
+}
 }
 
 FileAnalyzer::FileAnalyzer() : juce::Thread ("TelescopeFileAnalyzer")
@@ -61,6 +96,12 @@ FileAnalysis FileAnalyzer::result() const
     return latest;
 }
 
+ReferenceSummary FileAnalyzer::summary() const
+{
+    const juce::ScopedLock sl (lock);
+    return latestSummary;
+}
+
 FileAnalyzer::Span FileAnalyzer::resultSpan() const
 {
     const juce::ScopedLock sl (lock);
@@ -79,8 +120,9 @@ void FileAnalyzer::publish (const RangeMeasurement& m)
     }
     {
         const juce::ScopedLock sl (lock);
-        latest     = m.analysis;
-        latestSpan = span;
+        latest        = m.analysis;
+        latestSummary = makeSummary (m.analysis);
+        latestSpan    = span;
     }
     lastMissing.store (m.status == RangeMeasurement::Status::fileNotFound, std::memory_order_release);
     rev.fetch_add (1, std::memory_order_acq_rel);

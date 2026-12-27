@@ -78,8 +78,8 @@ public:
 
     // ================== ACCESSIBILITY (see Lens.h) ==================
     // Groups: summary, the three finding sections (how it feels, where it translates, what is missing),
-    // what is within range, actions. Rows are built straight from the report, independent of the window size.
-    int          a11yGroupCount() const override { return 6; }
+    // what is within range, reference comparison, actions. Rows do not depend on the window size.
+    int          a11yGroupCount() const override { return 7; }
     juce::String a11yGroupName (int group) const override;
     int          a11yRowCount (int group) const override;
     juce::String a11yRowName (int group, int row) const override;
@@ -167,6 +167,7 @@ private:
     };
     Zones zonesFor (int w, int h) const;
 
+    void chooseAudioFile (bool reference, bool fromA11y);
     void rebuildReport();
     void paintHead (juce::Graphics&) const;
     void paintHeadline (juce::Graphics&) const;   // 57d
@@ -199,6 +200,7 @@ private:
 
     // Accessibility: findings of the section for groups 1..3 (or strengths for group 4), in order.
     std::vector<const VerdictFinding*> a11yFindings (int group) const;
+    juce::String a11yReferenceValue (int row) const;
 
     TelescopeProcessor& processor;
 
@@ -213,7 +215,9 @@ private:
     juce::uint32 lastFileRev = 0xffffffffu;
     int          lastMode = -1;
     juce::String lastLanguage;
+    juce::uint32 lastRefRev = 0;
     bool         lastRefValid = false;
+    bool         reportLraValid = false;
 
     std::unique_ptr<juce::FileChooser> chooser;
     juce::String dropMessage;   // "eso no es un archivo de audio", y por qué

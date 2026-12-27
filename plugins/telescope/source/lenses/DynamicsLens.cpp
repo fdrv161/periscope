@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "analysis/modules/Loudness.h"
 #include "a11y/A11yWidgets.h"
+#include "a11y/ReferenceCompare.h"
 #include "a11y/SpokenFormat.h"
 #include "ui-kit/Fonts.h"
 #include "ui-kit/Theme.h"
@@ -504,19 +505,29 @@ juce::String DynamicsLens::a11yRowValue (int group, int row) const
         return {};
     }
 
+    using referenceCompare::Unit;
+    const auto ref = processor.referenceSummary();
+    const auto reading = [&] (float value, bool valid, float reference, bool referenceValid) -> juce::String
+    {
+        if (! valid || ! std::isfinite (value)) return a11ytext::T ("no reading yet");
+        auto text = spoken::dB (value);
+        if (ref.valid && referenceValid) text += referenceCompare::shortDelta (value, reference, Unit::db);
+        return text;
+    };
     switch (row)
     {
-        case drPlr: return plrValid ? spoken::trimmed (plr, 1) + a11ytext::T (" dB") : juce::String (a11ytext::T ("no reading yet"));
+        case drPlr: return reading (plr, plrValid, ref.plrDb, ref.plrValid);
         case drPsr:
-            if (! psrValid) return a11ytext::T ("no reading yet");
-            // Periscope: between the alert and the target the bar is amber; say it, as the colour shows it.
-            return spoken::trimmed (psr, 1) + a11ytext::T (" dB")
-                 + (psr < kPsrAlert ? a11ytext::T (", low")
-                                    : (psr < processor.psrTargetDb() ? a11ytext::T (", below target") : juce::String()));
+        {
+            if (! psrValid || ! std::isfinite (psr)) return a11ytext::T ("no reading yet");
+            auto text = spoken::dB (psr);
+            if (psr < kPsrAlert) text += a11ytext::T (", low");
+            text += referenceCompare::psrTargetDelta (psr, processor.psrTargetDb());
+            if (ref.valid && ref.psrValid) text += referenceCompare::shortDelta (psr, ref.psrDb, Unit::db);
+            return text;
+        }
         case drBelowTarget: return a11yBelowTarget();
-        case drCrest:
-            // Sample peak over RMS since the reset: the older, simpler cousin of PLR (true peak over loudness).
-            return crestValid ? spoken::dB (crestDb, 1) : juce::String (a11ytext::T ("no reading yet"));
+        case drCrest: return reading (crestDb, crestValid, ref.crestDb, ref.crestValid);
         case drShortTerm:
             return latest.shortTerm > -100.0f ? spoken::trimmed (latest.shortTerm, 1) + a11ytext::T (" LUFS") : juce::String (a11ytext::T ("no reading"));
         case drMostFrequent:

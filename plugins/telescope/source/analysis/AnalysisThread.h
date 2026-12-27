@@ -6,6 +6,7 @@
 #include "analysis/AnalysisBus.h"
 #include "analysis/AnalysisFrame.h"
 #include "analysis/CqtFrame.h"
+#include "analysis/CrestFactor.h"
 #include "analysis/FieldFrame.h"   // ===== 53 =====
 #include "analysis/History.h"
 #include "analysis/ScopeFrame.h"
@@ -144,9 +145,7 @@ private:
     double sr = 48000.0;
     int    hopSamples = 4800;          // 100 ms
     double analysedSeconds = 0.0;
-    // Periscope: crest factor accumulators since the reset (worker thread only; cleared in doReset).
-    float  crestPeakL = 0.0f, crestPeakR = 0.0f;
-    double crestSumL = 0.0, crestSumR = 0.0, crestCountL = 0.0, crestCountR = 0.0;
+    CrestAccumulator crest;
     ShortCorrelationHistory* shortCorrHistory = nullptr;
     // Periscope: the second being summed for the correlation history (ten hops make one second).
     CorrelationHistory* corrHistory = nullptr;

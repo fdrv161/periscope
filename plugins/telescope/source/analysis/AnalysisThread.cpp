@@ -179,9 +179,7 @@ void AnalysisThread::doReset()
     lastFieldEmitted = 0;
     fieldWasOn = false;
     if (clipHistory != nullptr) clipHistory->clear();
-    // Periscope: crest factor and correlation history start again with the reset.
-    crestPeakL = crestPeakR = 0.0f;
-    crestSumL = crestSumR = crestCountL = crestCountR = 0.0;
+    crest.reset();
     if (corrHistory != nullptr) corrHistory->clear();
     if (shortCorrHistory != nullptr) shortCorrHistory->clear();
     corrLL = corrRR = corrLR = 0.0; corrHops = 0; corrBadSecond = false;
@@ -393,32 +391,8 @@ void AnalysisThread::processHop()
     f.rmsL  = (float) std::sqrt (sumL / (double) hopSamples);
     f.rmsR  = (float) std::sqrt (sumR / (double) hopSamples);
 
-    // Periscope: crest factor since the reset (see AnalysisFrame), per channel, as dpMeter and most meters count it:
-    // a sine in one channel only reads 0 dB too, which a shared RMS of both channels would put 3 dB higher. Silent
-    // hops of a channel (RMS under -70 dBFS, 1e-7 in power) are skipped; the paused state skips whole chunks before
-    // they get here, as for every other number. The louder crest of the two channels is reported.
-    if (finiteHop)
-    {
-        const double n = (double) hopSamples;
-        if (sumL / n > 1.0e-7) { crestPeakL = juce::jmax (crestPeakL, peakL); crestSumL += sumL; crestCountL += n; }
-        if (sumR / n > 1.0e-7) { crestPeakR = juce::jmax (crestPeakR, peakR); crestSumR += sumR; crestCountR += n; }
-    }
-    {
-        // RMS is read the AES17 way, +3.01 dB, so a sine reads 0 dB of crest as in dpMeter and most meters (the plain
-        // ratio would give a sine 3.01 dB), and full-scale sine RMS is 0 dB like its peak.
-        const auto crestOf = [] (float peak, double sum, double count)
-        {
-            constexpr double kAes17RmsDb = 3.0103;
-            return (float) (20.0 * std::log10 ((double) peak) - (10.0 * std::log10 (sum / count) + kAes17RmsDb));
-        };
-        const bool okL = crestCountL > 0.0 && crestPeakL > 0.0f, okR = crestCountR > 0.0 && crestPeakR > 0.0f;
-        if (okL || okR)
-        {
-            f.crestDb = okL && okR ? juce::jmax (crestOf (crestPeakL, crestSumL, crestCountL), crestOf (crestPeakR, crestSumR, crestCountR))
-                                   : (okL ? crestOf (crestPeakL, crestSumL, crestCountL) : crestOf (crestPeakR, crestSumR, crestCountR));
-            f.crestValid = true;
-        }
-    }
+    if (finiteHop) crest.pushHop (peakL, peakR, sumL, sumR, hopSamples);
+    f.crestValid = crest.read (f.crestDb);
 
     // Restart on-demand CQT when it resumes; the lightweight stereo window never goes idle.
     const juce::uint32 rising = f.enabledModules & ~lastEnabledMask;

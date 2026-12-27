@@ -1,10 +1,23 @@
 #include "analysis/RangeAnalysis.h"
+#include "analysis/CrestFactor.h"
 #include "analysis/SampleGuard.h"
+#include "analysis/modules/Stereo.h"
 #include <algorithm>
 #include <cmath>
 
 namespace telescope
 {
+namespace
+{
+// Match Stereo's ratio limits, including the case where both energies are tiny.
+float stereoRatioDb (double num, double den, float floorDb, float ceilDb) noexcept
+{
+    if (den <= Stereo::kTinyEnergy) return num <= Stereo::kTinyEnergy ? 0.0f : ceilDb;
+    if (num <= Stereo::kTinyEnergy) return floorDb;
+    return std::clamp ((float) (10.0 * std::log10 (num / den)), floorDb, ceilDb);
+}
+}
+
 RangeAnalyzer::RangeAnalyzer()
 {
     // WAV / AIFF / FLAC / Ogg siempre, y en macOS además todo lo que lea CoreAudio (MP3, AAC, ALAC).
@@ -139,6 +152,10 @@ RangeMeasurement RangeAnalyzer::measure (const juce::File& f,
     std::vector<float> hopL ((size_t) hop, 0.0f), hopR ((size_t) hop, 0.0f);
     std::vector<float> chunkL ((size_t) kReadBlock, 0.0f), chunkR ((size_t) kReadBlock, 0.0f);
     int hopFill = 0;
+    CrestAccumulator crest;
+    float peakL = 0.0f, peakR = 0.0f;
+    double hopSumL = 0.0, hopSumR = 0.0;
+    std::vector<float> psrHops;
 
     float  tpThisSecond = kSilenceDb;
     int    hopsThisSecond = 0;
@@ -191,8 +208,13 @@ RangeMeasurement RangeAnalyzer::measure (const juce::File& f,
         // ---- el medidor come hops de 100 ms exactos ----
         for (int i = 0; i < n; ++i)
         {
-            hopL[(size_t) hopFill] = chunkL[(size_t) i];
-            hopR[(size_t) hopFill] = chunkR[(size_t) i];
+            const float left = chunkL[(size_t) i], right = chunkR[(size_t) i];
+            hopL[(size_t) hopFill] = left;
+            hopR[(size_t) hopFill] = right;
+            peakL = juce::jmax (peakL, std::abs (left));
+            peakR = juce::jmax (peakR, std::abs (right));
+            hopSumL += (double) left * left;
+            hopSumR += (double) right * right;
 
             if (++hopFill == hop)
             {
@@ -229,6 +251,12 @@ RangeMeasurement RangeAnalyzer::measure (const juce::File& f,
                     hopsThisSecond = 0;
                 }
 
+                crest.pushHop (peakL, peakR, hopSumL, hopSumR, hop);
+                peakL = peakR = 0.0f;
+                hopSumL = hopSumR = 0.0;
+                if (r.psrValid && r.shortTerm > -70.0f && std::isfinite (r.psr))
+                    psrHops.push_back (r.psr);
+
                 hopFill = 0;
             }
         }
@@ -262,6 +290,30 @@ RangeMeasurement RangeAnalyzer::measure (const juce::File& f,
     m.sumLL = ll;
     m.sumRR = rr;
     m.sumLR = lr;
+
+    a.crestValid = crest.read (a.crestDb);
+    if (! psrHops.empty())
+    {
+        const auto middle = psrHops.begin() + psrHops.size() / 2;
+        std::nth_element (psrHops.begin(), middle, psrHops.end());
+        a.psrDb = *middle;
+        if (psrHops.size() % 2 == 0)
+            a.psrDb = (float) (0.5 * ((double) *middle + *std::max_element (psrHops.begin(), middle)));
+        a.psrValid = true;
+    }
+
+    a.stereoValid = ll + rr > Stereo::kTinyEnergy;
+    if (a.stereoValid)
+    {
+        const double mm = (ll + rr + 2.0 * lr) / 4.0;
+        const double ss = (ll + rr - 2.0 * lr) / 4.0;
+        const double denom = ll * rr;
+        a.corr = denom > Stereo::kTinyEnergy ? std::clamp ((float) (lr / std::sqrt (denom)), -1.0f, 1.0f) : 0.0f;
+        a.width = mm > Stereo::kTinyEnergy ? std::min (Stereo::kWidthMax, (float) std::sqrt (std::max (0.0, ss) / mm))
+                                          : Stereo::kWidthMax;
+        a.balanceDb = stereoRatioDb (rr, ll, Stereo::kDbFloor, Stereo::kDbCeil);
+        a.monoLossDb = stereoRatioDb (mm, 0.5 * (ll + rr), Stereo::kDbFloor, 0.0f);
+    }
 
     a.valid = true;
     m.status = RangeMeasurement::Status::measured;

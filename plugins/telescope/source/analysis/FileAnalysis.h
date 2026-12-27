@@ -76,6 +76,13 @@ struct FileAnalysis
     int          keyTonic = -1, keyMode = -1;
     float        keyConfidence = 0.0f, keyTimeFraction = 0.0f;
 
+    float psrDb = 0.0f;
+    bool psrValid = false;
+    float crestDb = 0.0f;
+    bool crestValid = false;
+    float corr = 0.0f, width = 0.0f, balanceDb = 0.0f, monoLossDb = 0.0f;
+    bool stereoValid = false;
+
     bool valid = false;
 
     FileAnalysis() { for (auto& b : bandsDb) b = SpectrumFrame::kFloorDb; }
@@ -127,8 +134,33 @@ struct FileAnalysis
           << " key=" << keyTonic << "," << keyMode << "," << hex (keyConfidence) << "," << hex (keyTimeFraction);
         s << " rows=" << (int) secondRows.size();
         for (const auto& r : secondRows) s << ":" << secondFingerprint (r, hex);
+        s << " psr=" << hex (psrDb) << "," << (int) psrValid
+          << " crest=" << hex (crestDb) << "," << (int) crestValid
+          << " stereo=" << hex (corr) << "," << hex (width) << "," << hex (balanceDb)
+          << "," << hex (monoLossDb) << "," << (int) stereoValid;
         return s;
     }
+};
+
+// A full short-term block must pass the LRA absolute gate.
+inline bool hasLraReading (float shortTermMax, float lra) noexcept
+{
+    return shortTermMax >= -70.0f && std::isfinite (shortTermMax) && std::isfinite (lra);
+}
+
+struct ReferenceSummary
+{
+    bool valid = false;
+    juce::String name;
+    float integratedLufs = kSilenceDb, shortTermMax = kSilenceDb, lra = 0.0f, truePeakDbtp = kSilenceDb, plrDb = 0.0f;
+    bool plrValid = false;
+    float psrDb = 0.0f;
+    bool psrValid = false;
+    float crestDb = 0.0f;
+    bool crestValid = false;
+    float corr = 0.0f, width = 0.0f, balanceDb = 0.0f, monoLossDb = 0.0f;
+    bool stereoValid = false;
+    bool lraValid = false;
 };
 
 // ========================================================================================================

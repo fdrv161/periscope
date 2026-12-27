@@ -2,6 +2,7 @@
 #include "lenses/NoteName.h"
 #include "lenses/Look.h"
 #include "PluginProcessor.h"
+#include "a11y/ReferenceCompare.h"
 #include "a11y/SpokenFormat.h"
 #include "ui-kit/Fonts.h"
 #include "ui-kit/Theme.h"
@@ -157,6 +158,7 @@ void VerdictLens::rebuildReport()
     in.clipThresholdDbtp = processor.clipThresholdDbtp();
 
     const auto refFrame = processor.reference().read();
+    reportLraValid = false;
 
     if (processor.verdictMode() == TelescopeProcessor::verdictFile)
     {
@@ -166,6 +168,7 @@ void VerdictLens::rebuildReport()
         {
             rows.assign (a.secondRows.begin(), a.secondRows.end());
             in.aggregates  = Verdict::aggregatesFrom (a);
+            reportLraValid = hasLraReading (a.shortTermMax, a.lra);
             in.rows        = rows.data();
             in.n           = (int) rows.size();
             in.firstSecond = 0;
@@ -185,6 +188,8 @@ void VerdictLens::rebuildReport()
     int first = 0;
     processor.secondHistory().copyLatest (rows, SecondHistory::kCapacity, &first);
     in.aggregates  = processor.analysis().read();
+    const auto& loudness = in.aggregates.loudness;
+    reportLraValid = hasLraReading (loudness.shortTermMax, loudness.lra);
     in.rows        = rows.data();
     in.n           = (int) rows.size();
     in.firstSecond = first;
@@ -379,10 +384,15 @@ bool VerdictLens::advanceFrame()
     const auto  lang     = processor.verdictLanguage();
     const int   mode     = processor.verdictMode();
     const auto  fileRev  = processor.verdictFileRevision();
+    // The analyzer publishes its revision before the new reference reaches the comparison engine.
+    const auto  refRev   = processor.referenceBusy() ? lastRefRev : processor.referenceRevision();
     const bool  refValid = processor.reference().read().refValid;
+    const bool liveLraChanged = mode != TelescopeProcessor::verdictFile
+                             && hasLraReading (frame.loudness.shortTermMax, frame.loudness.lra) != reportLraValid;
 
     const bool changed = frame.secondsAnalysed != lastSeconds || mode != lastMode
-                      || lang != lastLanguage || fileRev != lastFileRev || refValid != lastRefValid;
+                      || lang != lastLanguage || fileRev != lastFileRev || liveLraChanged
+                      || refRev != lastRefRev || refValid != lastRefValid;
 
     if (changed)
     {
@@ -390,6 +400,7 @@ bool VerdictLens::advanceFrame()
         lastMode     = mode;
         lastLanguage = lang;
         lastFileRev  = fileRev;
+        lastRefRev   = refRev;
         lastRefValid = refValid;
         rebuildReport();
         buildLines();
@@ -439,6 +450,26 @@ juce::String VerdictLens::stateText() const
 }
 
 //======================================================================================== controles
+void VerdictLens::chooseAudioFile (bool reference, bool fromA11y)
+{
+    chooser = std::make_unique<juce::FileChooser> (
+        reference ? a11ytext::T ("Load reference file") : ph ("ui.choose"), juce::File(), kAudioFilter);
+
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe = juce::Component::SafePointer<VerdictLens> (this), reference, fromA11y]
+                          (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr) return;
+                              const auto f = fc.getResult();
+                              if (f.existsAsFile())
+                              {
+                                  if (reference) safe->processor.loadReference (f);
+                                  else           safe->processor.loadVerdictFile (f);
+                              }
+                              if (fromA11y && safe->onA11yDialogClosed) safe->onA11yDialogClosed();
+                          });
+}
+
 void VerdictLens::pressControl (int control, bool fromA11y)
 {
     dropMessage.clear();
@@ -455,19 +486,7 @@ void VerdictLens::pressControl (int control, bool fromA11y)
     }
     else if (control == ctrlLoad)
     {
-        chooser = std::make_unique<juce::FileChooser> (
-            ph ("ui.choose"),
-            juce::File(), kAudioFilter);
-
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [safe = juce::Component::SafePointer<VerdictLens> (this), fromA11y]
-                              (const juce::FileChooser& fc)
-                              {
-                                  if (safe == nullptr) return;
-                                  const auto f = fc.getResult();
-                                  if (f.existsAsFile()) safe->processor.loadVerdictFile (f);
-                                  if (fromA11y && safe->onA11yDialogClosed) safe->onA11yDialogClosed();
-                              });
+        chooseAudioFile (false, fromA11y);
     }
     else return;
 
@@ -605,16 +624,16 @@ void VerdictLens::paintHead (juce::Graphics& g) const
     look::drawTextLine (g, stateText(), area, juce::Justification::centredLeft);
 }
 
-// Periscope: the tabular header line, moved out of paintHead unchanged so speech can read the same text.
+// Share the tabular header between painting and speech.
 juce::String VerdictLens::headTopText() const
 {
     const auto& s = rep.summary;
     if (! s.heard) return {};
     const auto key = keyText (s.keyTonic, s.keyMode, processor.verdictLanguage());
     juce::String top;
-    top << "I " << (s.integrated <= kSilenceDb + 1.0f ? juce::String ("--") : signed1 (s.integrated)) << " LUFS"
-        << kDot << "LRA " << juce::String (s.lra, 1) << " LU"
-        << kDot << "PLR " << juce::String (s.plr, 1) << " dB"
+    top << "I " << (s.integrated <= kSilenceDb + 1.0f ? juce::String ("--") : signed1 (s.integrated)) << " LUFS";
+    if (reportLraValid) top << kDot << "LRA " << juce::String (s.lra, 1) << " LU";
+    top << kDot << "PLR " << juce::String (s.plr, 1) << " dB"
         << kDot << "corr " << juce::String (s.corr, 2)
         << kDot << key;
     return top;
@@ -817,7 +836,10 @@ void VerdictLens::paintLive (juce::Graphics& g)
 // the middle dot become commas, and the severity and check symbols become words.
 namespace
 {
-enum A11yGroup { gSummary = 0, gFeel, gTranslate, gMissing, gWithin, gActions };
+enum A11yGroup { gSummary = 0, gFeel, gTranslate, gMissing, gWithin, gReference, gActions };
+enum ReferenceRow { refName, refLoudness, refTruePeak, refRange, refPlr, refPsr, refCrest,
+                    refCorrelation, refWidth, refBalance, refMonoLoss, kNumReferenceRows };
+enum A11yActionRow { actLoadReference = VerdictLens::kNumControls, actRemoveReference, kNumActionRows };
 
 juce::String severityWord (rules::Severity s)
 {
@@ -835,7 +857,8 @@ std::vector<const VerdictFinding*> VerdictLens::a11yFindings (int group) const
     std::vector<const VerdictFinding*> out;
     if (group == gWithin)
     {
-        for (const auto& s : rep.strengths) out.push_back (&s);
+        for (const auto& s : rep.strengths)
+            if (reportLraValid || s.ruleId != rules::RuleId::quietSection) out.push_back (&s);
         return out;
     }
     const auto sec = group == gFeel ? rules::Section::feel
@@ -854,6 +877,7 @@ juce::String VerdictLens::a11yGroupName (int group) const
         case gTranslate: return spoken::clean (ph ("section.translate"));
         case gMissing:   return spoken::clean (ph ("section.missing"));
         case gWithin:    return spoken::clean (ph ("section.within"));
+        case gReference: return a11ytext::T ("Reference comparison");
         default:         return a11ytext::T ("Actions");
     }
 }
@@ -862,7 +886,8 @@ int VerdictLens::a11yRowCount (int group) const
 {
     // Periscope: + Measurements and Comparison basis, the two header lines the screen shows above the findings.
     if (group == gSummary) return 4;
-    if (group == gActions) return kNumControls;
+    if (group == gReference) return kNumReferenceRows;
+    if (group == gActions) return kNumActionRows;
     // An empty section is one row that says so.
     return juce::jmax (1, (int) a11yFindings (group).size());
 }
@@ -874,13 +899,34 @@ juce::String VerdictLens::a11yRowName (int group, int row) const
         static const char* const names[] = { "State", "Result", "Measurements", "Comparison basis" };
         return a11ytext::T (names[juce::jlimit (0, 3, row)]);
     }
+    if (group == gReference)
+    {
+        switch (row)
+        {
+            case refName:        return a11ytext::T ("Reference");
+            case refLoudness:    return a11ytext::T ("Loudness");
+            case refTruePeak:    return a11ytext::T ("True peak max");
+            case refRange:       return a11ytext::T ("Loudness range");
+            case refPlr:         return a11ytext::T ("PLR");
+            case refPsr:         return a11ytext::T ("PSR");
+            case refCrest:       return a11ytext::T ("Crest factor");
+            case refCorrelation: return a11ytext::T ("Correlation");
+            case refWidth:       return a11ytext::T ("Width");
+            case refBalance:     return a11ytext::T ("Balance");
+            case refMonoLoss:    return a11ytext::T ("Mono loss");
+            default:             return {};
+        }
+    }
     if (group == gActions)
     {
         switch (row)
         {
-            case ctrlReset: return a11ytext::T ("Reset analysis");
-            case ctrlMode:  return a11ytext::T ("Mode");
-            default:        return a11ytext::T ("Load a file to judge");
+            case ctrlReset:          return a11ytext::T ("Reset analysis");
+            case ctrlMode:           return a11ytext::T ("Mode");
+            case ctrlLoad:           return a11ytext::T ("Load a file to judge");
+            case actLoadReference:   return a11ytext::T ("Load reference file");
+            case actRemoveReference: return a11ytext::T ("Remove reference");
+            default:                 return {};
         }
     }
 
@@ -905,12 +951,97 @@ juce::String VerdictLens::a11yQuickSummary() const
     if (headline.isNotEmpty()) parts.add (headline);
     if (std::isfinite (s.integrated) && s.integrated > kSilenceDb + 1.0f)
         parts.add (a11ytext::T ("Integrated") + ", " + spoken::trimmed (s.integrated, 1) + a11ytext::T (" LUFS"));
-    if (std::isfinite (s.lra))
+    if (reportLraValid)
         parts.add (a11ytext::T ("Loudness range") + ", " + spoken::trimmed (s.lra, 1) + a11ytext::T (" LU"));
     if (std::isfinite (s.plr)) parts.add (a11ytext::T ("PLR") + ", " + spoken::dB (s.plr));
     if (std::isfinite (s.truePeakMax) && s.truePeakMax > kSilenceDb + 1.0f)
         parts.add (a11ytext::T ("True peak max") + ", " + spoken::trimmed (s.truePeakMax, 1) + a11ytext::T (" dBTP"));
     return parts.isEmpty() ? spoken::clean (stateText()) : parts.joinIntoString (". ");
+}
+
+juce::String VerdictLens::a11yReferenceValue (int row) const
+{
+    using namespace referenceCompare;
+    const auto ref = processor.referenceSummary();
+    if (! ref.valid) return a11ytext::T ("no reference loaded");
+    if (row == refName)
+    {
+        const auto span = processor.referenceSpan();
+        if (span.whole || ! std::isfinite (span.fromS) || ! std::isfinite (span.toS)) return ref.name;
+        return ref.name + ", " + a11ytext::TF ("{0} to {1}", { spoken::seconds (span.fromS), spoken::seconds (span.toS) });
+    }
+
+    ReferenceSummary mix;
+    if (processor.verdictMode() == TelescopeProcessor::verdictFile)
+    {
+        mix = processor.verdictFileSummary();
+    }
+    else
+    {
+        const auto& f = processor.analysis().read();
+        if (f.loudness.integratedValid) mix.integratedLufs = f.loudness.integrated;
+        mix.truePeakDbtp = f.loudness.truePeakMax;
+        mix.lra = f.loudness.lra;
+        mix.lraValid = hasLraReading (f.loudness.shortTermMax, mix.lra);
+        mix.plrDb = f.plr;
+        mix.plrValid = f.plrValid;
+        mix.psrDb = f.psr;
+        mix.psrValid = f.psrValid;
+        mix.crestDb = f.crestDb;
+        mix.crestValid = f.crestValid;
+        mix.corr = f.corr;
+        mix.width = f.width;
+        mix.balanceDb = f.balanceDb;
+        mix.monoLossDb = f.monoLossDb;
+        mix.stereoValid = f.stereoHasSignal;
+    }
+
+    const bool mixLoudnessValid = std::isfinite (mix.integratedLufs) && mix.integratedLufs > kSilenceDb;
+    const bool refLoudnessValid = ref.integratedLufs > kSilenceDb;
+    const auto withDelta = [] (float a, bool aValid, float b, bool bValid, Unit unit, Unit deltaUnit, int decimals = 1)
+    {
+        auto text = metricComparison (a, aValid, b, bValid, unit, decimals);
+        if (aValid && bValid) text += shortDelta (a, b, deltaUnit, decimals);
+        return text;
+    };
+
+    switch (row)
+    {
+        case refLoudness:
+        {
+            auto text = metricComparison (mix.integratedLufs, mixLoudnessValid, ref.integratedLufs, refLoudnessValid, Unit::lufs);
+            if (mixLoudnessValid && refLoudnessValid) text += "; " + levelMatchAdvice (mix.integratedLufs, ref.integratedLufs);
+            return text;
+        }
+        case refTruePeak:
+            return withDelta (mix.truePeakDbtp, mix.truePeakDbtp > kSilenceDb, ref.truePeakDbtp,
+                              ref.truePeakDbtp > kSilenceDb, Unit::dbtp, Unit::db);
+        case refRange:
+            return withDelta (mix.lra, mix.lraValid, ref.lra, ref.lraValid, Unit::lu, Unit::lu);
+        case refPlr:
+            return withDelta (mix.plrDb, mix.plrValid, ref.plrDb, ref.plrValid, Unit::db, Unit::db);
+        case refPsr:
+        {
+            const bool mixValid = mix.psrValid && std::isfinite (mix.psrDb);
+            const bool refValid = ref.psrValid && std::isfinite (ref.psrDb);
+            auto text = mixValid && ! refValid ? withUnit (spoken::trimmed (mix.psrDb, 1), Unit::db)
+                                             : metricComparison (mix.psrDb, mixValid, ref.psrDb, refValid, Unit::db);
+            if (mixValid) text += psrTargetDelta (mix.psrDb, processor.psrTargetDb());
+            return text;
+        }
+        case refCrest:
+            return withDelta (mix.crestDb, mix.crestValid, ref.crestDb, ref.crestValid, Unit::db, Unit::db);
+        case refCorrelation:
+            return withDelta (mix.corr, mix.stereoValid, ref.corr, ref.stereoValid, Unit::none, Unit::none, 2);
+        case refWidth:
+            return withDelta (mix.width, mix.stereoValid, ref.width, ref.stereoValid, Unit::none, Unit::none, 2);
+        case refBalance:
+            return metricComparison (mix.balanceDb, mix.stereoValid, ref.balanceDb, ref.stereoValid, Unit::db);
+        case refMonoLoss:
+            return withDelta (mix.monoLossDb, mix.stereoValid, ref.monoLossDb, ref.stereoValid, Unit::db, Unit::db);
+        default:
+            return {};
+    }
 }
 
 juce::String VerdictLens::a11yRowValue (int group, int row) const
@@ -926,6 +1057,7 @@ juce::String VerdictLens::a11yRowValue (int group, int row) const
         const auto h = headlineText();
         return h.isEmpty() ? juce::String (a11ytext::T ("nothing analysed yet")) : spoken::clean (h);
     }
+    if (group == gReference) return a11yReferenceValue (row);
     if (group == gActions)
     {
         if (row == ctrlMode)
@@ -968,14 +1100,25 @@ bool VerdictLens::a11yAdjust (int group, int row, int step)
     return true;
 }
 
-bool VerdictLens::a11yIsActivatable (int group, int) const
+bool VerdictLens::a11yIsActivatable (int group, int row) const
 {
-    return group == gActions;
+    return group == gActions && row >= 0 && row < kNumActionRows;
 }
 
 juce::String VerdictLens::a11yActivate (int group, int row)
 {
-    if (group != gActions) return {};
+    if (! a11yIsActivatable (group, row)) return {};
+    if (row == actLoadReference)
+    {
+        chooseAudioFile (true, true);
+        return {};
+    }
+    if (row == actRemoveReference)
+    {
+        if (processor.referencePath().isEmpty()) return a11ytext::T ("No reference loaded");
+        processor.clearReference();
+        return a11ytext::T ("Reference removed");
+    }
     pressControl (row, row == ctrlLoad);
     if (row == ctrlReset) return a11ytext::T ("Analysis reset");
     if (row == ctrlMode)  return a11yRowValue (gActions, ctrlMode);

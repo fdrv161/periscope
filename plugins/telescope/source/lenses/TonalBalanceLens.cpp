@@ -2,6 +2,7 @@
 #include "lenses/Look.h"
 #include "PluginProcessor.h"
 #include "lenses/LensReadout.h"
+#include "a11y/ReferenceCompare.h"
 #include "a11y/SpokenFormat.h"
 #include "ui-kit/Fonts.h"
 #include "ui-kit/Theme.h"
@@ -951,7 +952,8 @@ namespace
 {
 // Periscope: the comparison group sits right after the summary, where the user looks first.
 enum TbGroup { tbSummary = 0, tbCompare, tbBands, tbActions };
-enum TbCompareRow { cmpLoudness = 0, cmpRange, cmpPlr, cmpTruePeak, kNumCompareRows };
+enum TbCompareRow { cmpLoudness = 0, cmpRange, cmpPlr, cmpTruePeak, cmpPsr, cmpCrest,
+                    cmpCorrelation, cmpWidth, cmpBalance, cmpMonoLoss, kNumCompareRows };
 // Periscope: rowShape and rowTilt, the first glance at the difference curve, before the single largest bands.
 enum TbSummaryRow { rowState = 0, rowReference, rowSection, rowShape, rowTilt, kSummaryFixedRows };
 enum TbActionRow { actReset = 0, actLoad, actClear, actSectionStart, actSectionEnd, actWholeFile, kNumActions };
@@ -986,10 +988,17 @@ juce::String TonalBalanceLens::a11yRowName (int group, int row) const
     {
         switch (row)
         {
-            case cmpLoudness: return a11ytext::T ("Loudness");
-            case cmpRange:    return a11ytext::T ("Loudness range");
-            case cmpPlr:      return a11ytext::T ("PLR");
-            default:          return a11ytext::T ("True peak max");
+            case cmpLoudness:    return a11ytext::T ("Loudness");
+            case cmpRange:       return a11ytext::T ("Loudness range");
+            case cmpPlr:         return a11ytext::T ("PLR");
+            case cmpTruePeak:    return a11ytext::T ("True peak max");
+            case cmpPsr:         return a11ytext::T ("PSR");
+            case cmpCrest:       return a11ytext::T ("Crest factor");
+            case cmpCorrelation: return a11ytext::T ("Correlation");
+            case cmpWidth:       return a11ytext::T ("Width");
+            case cmpBalance:     return a11ytext::T ("Balance");
+            case cmpMonoLoss:    return a11ytext::T ("Mono loss");
+            default:             return {};
         }
     }
     if (group == tbActions)
@@ -1202,72 +1211,49 @@ juce::String TonalBalanceLens::a11yRowHelp (int group, int row) const
     return a11ytext::T ("Your mix against the reference, in the units of the Loudness and Dynamics lenses. Your mix counts from the last reset (Reset averaging here, or Reset in Loudness), the reference is the whole file or its section. The Loudness row says how much to turn the reference down or up so that both play equally loud.");
 }
 
-const TonalBalanceLens::RefLoudness& TonalBalanceLens::a11yRefLoudness() const
-{
-    const auto rev = processor.referenceRevision();
-    if (! refLoudnessRead || rev != refLoudnessRevision)
-    {
-        const auto a = processor.referenceAnalysis();
-        refLoudness = {};
-        refLoudness.valid      = a.valid && a.integratedLufs > kSilenceDb + 1.0f;
-        refLoudness.integrated = a.integratedLufs;
-        refLoudness.lra        = a.lra;
-        refLoudness.truePeak   = a.truePeakDbtp;
-        refLoudnessRevision = rev;
-        refLoudnessRead = true;
-    }
-    return refLoudness;
-}
-
-// Periscope: one comparison row. The reference comes from its file analysis (same meter as live, so the numbers
-// compare directly); the mix from the live loudness meter, which always runs.
 juce::String TonalBalanceLens::a11yCompareValue (int row, bool adviceOnly) const
 {
-    if (! data.refValid) return a11ytext::T ("no reference loaded");
-    const auto& ref = a11yRefLoudness();
+    using namespace referenceCompare;
+    const auto ref = processor.referenceSummary();
     if (! ref.valid) return a11ytext::T ("no reference loaded");
 
-    // Copies: read() is only valid until the next read. PLR lives on the frame itself, next to the loudness block.
     const auto& frame = processor.analysis().read();
-    const auto  live = frame.loudness;
-    const bool  plrValid = frame.plrValid;
-    const float plr = frame.plr;
-    const auto both = [] (const juce::String& mine, const juce::String& theirs)
-    {
-        return a11ytext::TF ("your mix {0}, reference {1}", { mine, theirs });
-    };
-    const auto lufs = [] (float v) { return spoken::trimmed (v, 1) + a11ytext::T (" LUFS"); };
-
+    const auto& live = frame.loudness;
+    const bool liveLoudnessValid = live.integratedValid && std::isfinite (live.integrated);
+    const bool refLoudnessValid = ref.integratedLufs > kSilenceDb;
     switch (row)
     {
         case cmpLoudness:
         {
-            if (! std::isfinite (ref.integrated)) return a11ytext::T ("no reading yet");
-            if (! live.integratedValid || ! std::isfinite (live.integrated))
-                return a11ytext::T ("play your mix to measure it") + ", " + a11ytext::TF ("reference {0}", { lufs (ref.integrated) });
-            // How far the reference's fader has to move so that both play equally loud.
-            const float d = ref.integrated - live.integrated;
-            const auto amount = spoken::dB (std::abs (d), 1);
-            juce::String advice;
-            if (std::abs (d) < 0.1f) advice = a11ytext::T ("same loudness");
-            else if (d > 0.0f)       advice = a11ytext::TF ("reference louder by {0}, turn it down by {0}", { amount });
-            else                     advice = a11ytext::TF ("reference quieter by {0}, turn it up by {0}", { amount });
-            return adviceOnly ? advice : advice + "; " + both (lufs (live.integrated), lufs (ref.integrated));
+            const auto comparison = metricComparison (live.integrated, liveLoudnessValid, ref.integratedLufs, refLoudnessValid, Unit::lufs);
+            if (! refLoudnessValid) return comparison;
+            if (! liveLoudnessValid) return a11ytext::T ("play your mix to measure it") + ", " + comparison;
+            const auto advice = levelMatchAdvice (live.integrated, ref.integratedLufs);
+            return adviceOnly ? advice : advice + "; " + comparison;
         }
         case cmpRange:
-            if (! live.integratedValid) return a11ytext::T ("play your mix to measure it");
-            return both (spoken::trimmed (live.lra, 1) + a11ytext::T (" LU"), spoken::trimmed (ref.lra, 1) + a11ytext::T (" LU"));
+            if (! hasLraReading (live.shortTermMax, live.lra)) return a11ytext::T ("play your mix to measure it");
+            return metricComparison (live.lra, true, ref.lra, ref.lraValid, Unit::lu);
         case cmpPlr:
-        {
-            if (! plrValid) return a11ytext::T ("play your mix to measure it");
-            return both (spoken::dB (plr, 1), spoken::dB (ref.truePeak - ref.integrated, 1));
-        }
+            if (! frame.plrValid) return a11ytext::T ("play your mix to measure it");
+            return metricComparison (frame.plr, true, ref.plrDb, ref.plrValid, Unit::db);
+        case cmpTruePeak:
+            if (! (live.truePeakMax > kSilenceDb)) return a11ytext::T ("play your mix to measure it");
+            return metricComparison (live.truePeakMax, true, ref.truePeakDbtp, ref.truePeakDbtp > kSilenceDb, Unit::dbtp);
+        case cmpPsr:
+            return metricComparison (frame.psr, frame.psrValid, ref.psrDb, ref.psrValid, Unit::db);
+        case cmpCrest:
+            return metricComparison (frame.crestDb, frame.crestValid, ref.crestDb, ref.crestValid, Unit::db);
+        case cmpCorrelation:
+            return metricComparison (frame.corr, frame.stereoHasSignal, ref.corr, ref.stereoValid, Unit::none, 2);
+        case cmpWidth:
+            return metricComparison (frame.width, frame.stereoHasSignal, ref.width, ref.stereoValid, Unit::none, 2);
+        case cmpBalance:
+            return metricComparison (frame.balanceDb, frame.stereoHasSignal, ref.balanceDb, ref.stereoValid, Unit::db);
+        case cmpMonoLoss:
+            return metricComparison (frame.monoLossDb, frame.stereoHasSignal, ref.monoLossDb, ref.stereoValid, Unit::db);
         default:
-        {
-            if (live.truePeakMax <= kSilenceDb + 1.0f) return a11ytext::T ("play your mix to measure it");
-            const auto dbtp = [] (float v) { return spoken::trimmed (v, 1) + a11ytext::T (" dBTP"); };
-            return both (dbtp (live.truePeakMax), dbtp (ref.truePeak));
-        }
+            return {};
     }
 }
 

@@ -285,6 +285,7 @@ public:
     juce::String referenceError() const;
     juce::String referenceWarning() const;
     const FileAnalysis referenceAnalysis() const;
+    ReferenceSummary referenceSummary() const;
 
     // ===== F4 de la 0.2 (T6): EL TRAMO DE LA REFERENCIA (pedido de un usuario, como en Mastering The Mix) =====
     //
@@ -335,6 +336,7 @@ public:
     float        verdictFileProgress() const noexcept { return verdictAnalyzer != nullptr ? verdictAnalyzer->progress() : 0.0f; }
     juce::uint32 verdictFileRevision() const noexcept { return verdictAnalyzer != nullptr ? verdictAnalyzer->revision() : 0; }
     const FileAnalysis verdictAnalysis() const;
+    ReferenceSummary verdictFileSummary() const;
     // ========================================================================================================
 
 protected:

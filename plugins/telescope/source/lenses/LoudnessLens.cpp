@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "data/StreamingTargets.h"
 #include "a11y/A11yWidgets.h"
+#include "a11y/ReferenceCompare.h"
 #include "a11y/SpokenFormat.h"
 #include "ui-kit/Fonts.h"
 #include "ui-kit/Theme.h"
@@ -17,7 +18,7 @@ namespace th = telescope::look::tint;   // F2: el tema vigente (Look.h)
 constexpr float kSmoothing = 0.25f;      // por frame; con reduced-motion se salta
 constexpr float kNoReading = -100.0f;    // por debajo de esto no hay medición que mostrar
 
-bool hasReading (float lufs) noexcept { return lufs > kNoReading; }
+bool hasReading (float lufs) noexcept { return std::isfinite (lufs) && lufs > kNoReading; }
 
 juce::String fmt1 (float v)  { return hasReading (v) ? juce::String (v, 1) : juce::String ("--.-"); }
 juce::String fmtLu (float v) { return juce::String (v, 1); }
@@ -337,7 +338,7 @@ void LoudnessLens::paintLive (juce::Graphics& g)
 
     g.setFont (look::mono (10.0f));
     const juce::String cells[] = {
-        "LRA "     + fmtLu (latest.lra) + " LU",
+        "LRA "     + (hasLraReading (latest.shortTermMax, latest.lra) ? fmtLu (latest.lra) : juce::String ("--")) + " LU",
         "TP MAX "  + fmt1 (latest.truePeakMax) + " dBTP",
         "M MAX "   + fmt1 (latest.momentaryMax),
         "S MAX "   + fmt1 (latest.shortTermMax),
@@ -662,6 +663,8 @@ juce::String LoudnessLens::a11yRowValue (int group, int row) const
         return {};
     }
 
+    using referenceCompare::Unit;
+    const auto ref = processor.referenceSummary();
     switch (row)
     {
         case lrIntegrated:
@@ -669,16 +672,27 @@ juce::String LoudnessLens::a11yRowValue (int group, int row) const
             // The on-screen warning that the analysis dropped audio rides on the first row: the numbers may be off.
             auto t = latest.integratedValid ? lufs (latest.integrated) : juce::String (a11ytext::T ("no reading yet"));
             if (dropped > 0) t << ", " << a11ytext::T ("analysis fell behind");
+            if (ref.valid && latest.integratedValid && hasReading (latest.integrated) && ref.integratedLufs > kSilenceDb)
+                t += referenceCompare::shortDelta (latest.integrated, ref.integratedLufs, Unit::lu);
             return t;
         }
         case lrShortTerm:    return lufs (a11yShortTerm, shortTermIsPartial);
         case lrMomentary:    return lufs (a11yMomentary, momentaryIsPartial);
-        case lrRange:        return latest.integratedValid ? spoken::trimmed (latest.lra, 1) + a11ytext::T (" LU") : juce::String (a11ytext::T ("no reading yet"));
+        case lrRange:
+        {
+            if (! hasLraReading (latest.shortTermMax, latest.lra)) return a11ytext::T ("no reading yet");
+            auto t = spoken::trimmed (latest.lra, 1) + a11ytext::T (" LU");
+            if (ref.valid && ref.lraValid)
+                t += referenceCompare::shortDelta (latest.lra, ref.lra, Unit::lu);
+            return t;
+        }
         case lrTruePeak:
         {
             // Overall maximum and per channel: the picture shows which channel made the peak with its two bars.
             auto t = dbtp (latest.truePeakMax);
             if (hasReading (tpMaxL) || hasReading (tpMaxR)) t << a11ytext::T (", L ") << dbtp (tpMaxL) << a11ytext::T (", R ") << dbtp (tpMaxR);
+            if (ref.valid && hasReading (latest.truePeakMax) && ref.truePeakDbtp > kSilenceDb)
+                t += referenceCompare::shortDelta (latest.truePeakMax, ref.truePeakDbtp, Unit::db);
             return t;
         }
         case lrMaxShort:     return lufs (latest.shortTermMax);

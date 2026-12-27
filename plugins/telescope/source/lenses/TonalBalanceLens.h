@@ -186,18 +186,11 @@ private:
     static constexpr int kA11yDiffs = 5;          // how many of the largest differences to name
     juce::String a11yBandValue (int band) const;
 
-    // Periscope: the reference's loudness numbers for the comparison rows. referenceAnalysis() copies the whole
-    // FileAnalysis, so they are read again only when a new analysis is published.
-    struct RefLoudness { bool valid = false; float integrated = kSilenceDb, lra = 0.0f, truePeak = kSilenceDb; };
-    const RefLoudness& a11yRefLoudness() const;
     juce::String       a11yCompareValue (int row, bool adviceOnly = false) const;
     // Periscope: the first glance at the difference curve, as Spectrum's shape and tilt rows against its line.
     juce::String       a11yShapeVsReference (bool withQ = false) const;   // withQ: the Q key on that row
     juce::String       a11yRowQ (int group, int row) const override;
     juce::String       a11yTiltVsReference() const;
-    mutable RefLoudness  refLoudness;
-    mutable juce::uint32 refLoudnessRevision = 0;
-    mutable bool         refLoudnessRead = false;
     std::vector<int> a11yLargestDiffs() const;    // bands sorted by absolute difference
 
     // Reference section from the keyboard. While the user steps with the arrows, new bounds are only stored

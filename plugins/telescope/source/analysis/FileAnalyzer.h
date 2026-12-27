@@ -75,6 +75,7 @@ public:
     // El último resultado. Mientras `busy()` es true, es el resultado ANTERIOR (o uno vacío): el worker
     // publica una sola vez, al final. Copia bajo lock — la llama el message thread, no el audio thread.
     FileAnalysis result() const;
+    ReferenceSummary summary() const;
 
     // Cambia de 0 a 1 cada vez que se PUBLICA un resultado nuevo. La UI compara contra el suyo para saber
     // si tiene que releer, sin tener que copiar el FileAnalysis en cada frame.
@@ -114,8 +115,9 @@ private:
 
     juce::File                pending;      // lo que hay que analizar (lo fija start(), lo lee run())
     std::optional<double>     pendingFrom, pendingTo;   // F4 (T6): el tramo pedido (sin nada: entero)
-    mutable juce::CriticalSection lock;      // protege `latest`, `latestSpan` y `pendingName`
+    mutable juce::CriticalSection lock;      // Guards the published results and pending name.
     FileAnalysis              latest;
+    ReferenceSummary          latestSummary;
     Span                      latestSpan;
     juce::String              pendingName;
 

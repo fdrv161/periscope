@@ -374,6 +374,13 @@ const FileAnalysis TelescopeProcessor::verdictAnalysis() const
     return verdictAnalyzer != nullptr ? verdictAnalyzer->result() : FileAnalysis{};
 }
 
+ReferenceSummary TelescopeProcessor::verdictFileSummary() const
+{
+    if (verdictAnalyzer == nullptr || verdictFilePath().isEmpty() || verdictFileBusy() || verdictAnalyzer->fileNotFound())
+        return {};
+    return verdictAnalyzer->summary();
+}
+
 int TelescopeProcessor::uiLensIndex() const noexcept
 {
     if (const auto* param = apvts.getParameter ("lens"))
@@ -617,6 +624,13 @@ juce::String TelescopeProcessor::referenceWarning() const
 const FileAnalysis TelescopeProcessor::referenceAnalysis() const
 {
     return fileAnalyzer != nullptr ? fileAnalyzer->result() : FileAnalysis{};
+}
+
+ReferenceSummary TelescopeProcessor::referenceSummary() const
+{
+    if (fileAnalyzer == nullptr || referencePath().isEmpty() || referenceBusy() || fileAnalyzer->fileNotFound())
+        return {};
+    return fileAnalyzer->summary();
 }
 }
 
