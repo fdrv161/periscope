@@ -124,7 +124,7 @@ Para el teclado son tres paneles, en este orden de Tab:
 
 Tab avanza y Mayús+Tab retrocede. Después del último panel, Tab vuelve al primero.
 
-Sólo se calculan los módulos que necesita la lente abierta, así que las lentes que no estás mirando no cuestan nada. La excepción es el loudness, que corre siempre, para que el integrado, el loudness range, el histograma y el conteo de clips nunca tengan huecos.
+Sólo se calculan los módulos que necesita la lente abierta, así que las lentes que no estás mirando no cuestan nada. Las excepciones son el loudness y el estéreo ligero de banda ancha (correlación, anchura, balance, pérdida en mono e historial de 10 segundos), que corren siempre en segundo plano para que no haya huecos y Dinámica y Scope muestren datos al instante.
 
 ---
 
@@ -137,6 +137,8 @@ Sólo se calculan los módulos que necesita la lente abierta, así que las lente
 - **Intro**: ir a las lecturas de la lente.
 - **Tab / Mayús+Tab**: panel siguiente o anterior.
 - **F1**: ayuda hablada.
+- **F2**: escuchar un resumen rápido de la lente activa sin mover el cursor (funciona en las 13 lentes).
+- **F3**: congelar o descongelar el cuadro en Espectro sin pausar el análisis en segundo plano (también en la fila Congelar y en el botón FREEZE del gráfico).
 
 ### Lecturas
 
@@ -166,6 +168,8 @@ Otras teclas:
 
 - **Escape**: volver a la lista de lentes (o salir del modo edición).
 - **F1**: ayuda hablada. En una fila con ayuda propia (los ajustes de Espectro, por ejemplo) explica esa fila; en el resto da la ayuda del panel.
+- **F2**: escuchar un resumen rápido de la lente activa sin mover el cursor (incluso en modo edición).
+- **F3**: congelar o descongelar Espectro (también desde la fila Congelar o el botón FREEZE del gráfico).
 - **Tab / Mayús+Tab**: panel siguiente o anterior.
 - **Ctrl+C**: copia la fila actual como texto, tal como se dice. **Ctrl+Mayús+C**: copia el grupo entero, su nombre y después una fila por línea, por ejemplo todas las lecturas de Espectro. Pegalas en notas o en un mensaje.
 

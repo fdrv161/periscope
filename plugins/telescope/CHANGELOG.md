@@ -7,6 +7,22 @@ La entrada de la versión publicada está **en inglés y en lenguaje de usuario*
 release y desde el sitio). El **diario de construcción** por prompt queda debajo, en castellano, tal como
 se escribió: es la historia de cómo se llegó acá, no la nota de release.
 
+## 1.5.0
+
+### New
+
+- **Quick Summary (F2):** speaks a short summary of the active lens without moving focus or cursor (all 13 lenses).
+- **Spectrum Freeze (F3):** holds the current Spectrum frame locally without pausing background analysis; also available via the Freeze row in Settings and the FREEZE plot button.
+- **Background stereo and instant startup:** lightweight broadband stereo readings and the 10-second correlation history stay warm in the background, so Dynamics and Scope open with live numbers right away.
+- **Passive reference comparison:** one shared reference feeds a full Reference comparison section in Verdict, an expanded comparison in Tonal Balance, and short deltas in Loudness, Dynamics and Scope (including offline Crest, PSR with target deviation, and stereo).
+
+### Fixed
+
+- Save preset dialog focus, Escape cancellation and spoken result; FileChooser focus return.
+- Search across Cyrillic and Latin-1 without Shift; Left/Right navigation in edit mode; cursor persistence.
+- Preset menu title and selected-item checkmark.
+- Missing-reference file checks are asynchronous.
+
 ## 0.2.0
 
 TELESCOPE 0.2 comes out on the same day as EYEPIECE, OVNI's free Mac app. It fixes the one serious problem

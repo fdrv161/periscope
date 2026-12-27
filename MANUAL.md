@@ -124,7 +124,7 @@ For the keyboard it is three panels, in this Tab order:
 
 Tab moves forward and Shift+Tab moves back. After the last panel Tab wraps to the first.
 
-Only the modules the open lens needs are computed, so lenses you are not looking at cost nothing. The exception is loudness, which always runs, so integrated loudness, loudness range, the histogram and the clip count never have gaps.
+Only the modules the open lens needs are computed, so lenses you are not looking at cost nothing. The exceptions are loudness and lightweight broadband stereo (correlation, width, balance, mono loss and the 10-second picture), which stay warm in the background so integrated loudness, clip counts, Dynamics and Scope are ready the moment you switch to them.
 
 ---
 
@@ -137,6 +137,8 @@ Only the modules the open lens needs are computed, so lenses you are not looking
 - **Enter**: go to the readings of the lens.
 - **Tab / Shift+Tab**: next or previous panel.
 - **F1**: spoken help.
+- **F2**: speak a quick summary of the active lens without moving the cursor (works in all 13 lenses).
+- **F3**: freeze or unfreeze the Spectrum frame locally without pausing background analysis (also available in the Freeze row in Spectrum Settings and the FREEZE button on the plot).
 
 ### Readings
 
@@ -166,6 +168,8 @@ Other keys:
 
 - **Escape**: back to the lens list (or out of edit mode).
 - **F1**: spoken help. On a row that has its own help (the Spectrum settings, for example) it explains that row; elsewhere it gives the help of the panel.
+- **F2**: speak a quick summary of the active lens without moving the cursor (works even in edit mode).
+- **F3**: freeze or unfreeze the Spectrum frame (also via the Freeze row or the FREEZE plot button).
 - **Tab / Shift+Tab**: next or previous panel.
 - **Ctrl+C**: copy the current row as text, the way it is spoken. **Ctrl+Shift+C**: copy the whole group, its name and then one row per line, for example all the Spectrum readings. Paste them into notes or a message.
 
@@ -427,7 +431,7 @@ Note names follow the plugin language (letters, do-re-mi, or German with H and B
 
 ![Scope: goniometer, correlation meter and oscilloscope](plugins/telescope/docs/manual/images/scope.png)
 
-**What it measures.** The classic ways of looking at stereo, over a sliding window of 100, 300 or 1,000 ms.
+**What it measures.** The classic ways of looking at stereo, over a sliding window of 100, 300 or 1,000 ms. Stereo analysis is prepared in the background, so the lens opens immediately.
 
 - **Correlation**: +1 is mono, 0 is unrelated channels, -1 is out of phase.
 - **Width**: 0 is mono, 1 is two independent sources, above 1 the side signal dominates.
@@ -443,7 +447,7 @@ Note names follow the plugin language (letters, do-re-mi, or German with H and B
 ### With the keyboard
 
 - **Readings** (Directions only in Hemisphere mode, like the half circle it reads): Picture, Correlation history (the needle over the whole time since reset, up to 10 minutes, one value per second, recorded whatever lens is open: how long it was below zero, how long below 0.5, and the lowest value, for example "over 3 minutes 20 seconds: below zero 4 seconds, below 0.5 40 seconds, lowest -0.21"), Correlation (with a word for its meaning, such as "nearly mono" or "out of phase"), Width, Balance ("1.2 dB louder on the right", or "centred"), Mono loss, Out of phase energy (percent), Measured over (the window length), Directions: where the energy sits from left to right, as the filled half circle shows it, for example "centre: 10 percent right, spread from 40 percent left to 60 percent right, strongest at 80 percent right". Out-of-phase energy is not in it: it has its own row.
-- **Settings**: Mode (Lissajous, Polar, Hemisphere), Oscilloscope trigger (on, off), Window, Hemisphere decay (12, 24 or 48 dB per second) and Hemisphere scale (relative or decibels), these two only in Hemisphere mode, as on screen.
+- **Settings**: Mode (Lissajous, Polar, Hemisphere), Oscilloscope trigger (on, off), Window, Hemisphere decay (12, 24 or 48 dB per second) and Hemisphere scale (relative or decibels), these two only in Hemisphere mode, as on screen. Stereo measurements use the shared passive reference when one is loaded; the lens reports its delta without affecting audio.
 
 The picture itself is not described in text: its meaning is these numbers.
 

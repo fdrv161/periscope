@@ -18,7 +18,7 @@ bundles construidos y contra este archivo.*
 | | |
 |---|---|
 | Nombre | **TELESCOPE** |
-| Versión | **0.2.0** |
+| Versión | **1.5.0** |
 | Tipo | Analizador de audio (no procesa) |
 | Fabricante | OVNI Audio |
 | Códigos AU | `aufx` · plugin `Tlsc` · fabricante `Ovni` |
