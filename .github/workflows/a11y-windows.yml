@@ -73,5 +73,5 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip"
-          unzip -oq pluginval.zip
+          powershell -NoProfile -Command "Expand-Archive -Path pluginval.zip -DestinationPath . -Force"
           ./pluginval.exe --strictness-level 10 --validate "$VST3_BUNDLE"

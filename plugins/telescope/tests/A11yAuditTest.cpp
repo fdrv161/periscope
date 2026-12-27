@@ -47,7 +47,7 @@ struct CyrillicGridSource final : telescope::a11yui::GridSource
 
 struct EmptyGridSource final : telescope::a11yui::GridSource
 {
-    bool badCall = false;
+    mutable bool badCall = false;
 
     int groupCount() const override { return 0; }
     juce::String groupName (int) const override { badCall = true; return {}; }
