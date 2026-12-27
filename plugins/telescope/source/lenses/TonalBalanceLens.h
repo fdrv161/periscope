@@ -78,7 +78,7 @@ public:
 
     // Los tres botones, en el orden en que se dibujan. Público para que el test los apriete sin clicks.
     enum Control { ctrlReset = 0, ctrlLoad, ctrlClear, kNumControls };
-    void pressControl (int control);
+    void pressControl (int control, bool fromA11y = false);
 
     // ================== ACCESSIBILITY (see Lens.h) ==================
     // Groups: summary (state, reference, path, largest differences), comparison with the reference (Periscope),
@@ -207,10 +207,6 @@ private:
     juce::uint32 pendingApplyAt = 0;
     void         a11ySection (double& from, double& to) const;   // current bounds (including pending ones)
     void         a11yApplyPendingSection();
-
-    // Message at the end of the background analysis: the revision and state the lens started tracking from.
-    juce::uint32 a11yLastRevision = 0;
-    bool         a11yWasBusy = false;
 
     TelescopeProcessor& processor;
 

@@ -74,7 +74,7 @@ public:
     // idioma es del plugin, no de esta lente, y tenerlo acá adentro obligaba a entrar a VERDICT para
     // poder leer SPECTRUM en castellano.
     enum Control { ctrlReset = 0, ctrlMode, ctrlLoad, kNumControls };
-    void pressControl (int control);
+    void pressControl (int control, bool fromA11y = false);
 
     // ================== ACCESSIBILITY (see Lens.h) ==================
     // Groups: summary, the three finding sections (how it feels, where it translates, what is missing),
@@ -88,7 +88,8 @@ public:
     bool         a11yAdjust (int group, int row, int step) override;
     bool         a11yIsActivatable (int group, int row) const override;
     juce::String a11yActivate (int group, int row) override;
-    juce::String a11yPollEvent() override;
+    // Periscope: lets TelescopeEditor::pollLensEvents wait until the report reflects this file revision.
+    bool         hasReportForRevision (juce::uint32 rev) const noexcept { return lastFileRev == rev; }
 
     // El estado como DATO (la lente lo dibuja; el test lo lee).
     juce::String stateText() const;
@@ -197,10 +198,6 @@ private:
 
     // Accessibility: findings of the section for groups 1..3 (or strengths for group 4), in order.
     std::vector<const VerdictFinding*> a11yFindings (int group) const;
-    juce::uint32 a11yLastRevision = 0;   // revision of the file analysis the lens started tracking from
-    bool         a11yWasBusy = false;
-    // El texto envuelto al ancho dado, con la tipografía del panel. Lo comparten medir y dibujar.
-
 
     TelescopeProcessor& processor;
 

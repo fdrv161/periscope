@@ -67,11 +67,6 @@ VerdictLens::VerdictLens (TelescopeProcessor& p) : Lens (12), processor (p)
     // 12 veces por segundo un informe idéntico, también en silencio (prompt 96). Como no hay animación, el
     // dibujo es el mismo; sólo deja de repetirse.
     setSettleHold (2);
-
-    // Accessibility: track the file analysis from the current state, so opening the lens does not say
-    // "done" about an old result.
-    a11yLastRevision = processor.verdictFileRevision();
-    a11yWasBusy      = processor.verdictFileBusy();
 }
 
 // Periscope (audit H1): as in TonalBalanceLens, the file dialog and the frame timer go before any member.
@@ -444,7 +439,7 @@ juce::String VerdictLens::stateText() const
 }
 
 //======================================================================================== controles
-void VerdictLens::pressControl (int control)
+void VerdictLens::pressControl (int control, bool fromA11y)
 {
     dropMessage.clear();
 
@@ -465,12 +460,13 @@ void VerdictLens::pressControl (int control)
             juce::File(), kAudioFilter);
 
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [safe = juce::Component::SafePointer<VerdictLens> (this)]
+                              [safe = juce::Component::SafePointer<VerdictLens> (this), fromA11y]
                               (const juce::FileChooser& fc)
                               {
                                   if (safe == nullptr) return;
                                   const auto f = fc.getResult();
                                   if (f.existsAsFile()) safe->processor.loadVerdictFile (f);
+                                  if (fromA11y && safe->onA11yDialogClosed) safe->onA11yDialogClosed();
                               });
     }
     else return;
@@ -961,39 +957,9 @@ bool VerdictLens::a11yIsActivatable (int group, int) const
 juce::String VerdictLens::a11yActivate (int group, int row)
 {
     if (group != gActions) return {};
-    pressControl (row);
+    pressControl (row, row == ctrlLoad);
     if (row == ctrlReset) return a11ytext::T ("Analysis reset");
     if (row == ctrlMode)  return a11yRowValue (gActions, ctrlMode);
     return {};   // ctrlLoad: a file chooser opened; the screen reader announces it by itself
-}
-
-// End of the background file analysis: speak the result and the headline. Wait until the lens rebuilds the report
-// for the new revision (lastFileRev), otherwise the old headline would be read.
-juce::String VerdictLens::a11yPollEvent()
-{
-    const bool busy = processor.verdictFileBusy();
-    const auto rev  = processor.verdictFileRevision();
-    juce::String message;
-
-    if (busy && ! a11yWasBusy)
-    {
-        message = a11ytext::T ("Analysing ") + processor.verdictFileName();
-    }
-    else if (! busy && rev != a11yLastRevision && lastFileRev == rev)
-    {
-        const auto err = processor.verdictFileError();
-        if (err.isNotEmpty())
-            message = a11ytext::T ("File could not be read: ") + spoken::clean (err);
-        else
-        {
-            message = a11ytext::T ("File analysed, ") + processor.verdictFileName();
-            const auto h = headlineText();
-            if (h.isNotEmpty()) message << ". " << spoken::clean (h);
-        }
-        a11yLastRevision = rev;
-    }
-
-    a11yWasBusy = busy;
-    return message;
 }
 }

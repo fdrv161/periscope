@@ -116,18 +116,26 @@ void PresetManager::applyUserFile (const juce::File& f)
     sendChangeMessage();
 }
 
-void PresetManager::saveUser (const juce::String& name)
+bool PresetManager::saveUser (const juce::String& name)
 {
+    // Periscope: characters like \ / : * ? " < > | made the write fail silently or land in another folder.
+    const auto safeName = juce::File::createLegalFileName (name).trim();
+    if (safeName.isEmpty() || safeName == "." || safeName == "..")
+        return false;
+
     auto d = userDir();
-    d.createDirectory();
-    if (auto xml = apvts.copyState().createXml())
-    {
-        // Periscope: characters like \ / : * ? " < > | made the write fail silently or land in another folder.
-        const auto safeName = juce::File::createLegalFileName (name).trim();
-        if (safeName.isNotEmpty() && safeName != "." && safeName != "..")
-            d.getChildFile (safeName + ".preset").replaceWithText (xml->toString());
-    }
+    if (! d.createDirectory().wasOk())
+        return false;
+
+    auto xml = (copyStateFn ? copyStateFn() : apvts.copyState()).createXml();
+    if (xml == nullptr)
+        return false;
+
+    if (! d.getChildFile (safeName + ".preset").replaceWithText (xml->toString()))
+        return false;
+
     rescanUser();
+    return true;
 }
 
 void PresetManager::deleteUser (const juce::File& f)

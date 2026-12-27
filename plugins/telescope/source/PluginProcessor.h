@@ -1,7 +1,10 @@
 #pragma once
+#include <array>
 #include <atomic>
 #include <memory>
+#include <utility>
 #include "template/PluginProcessorBase.h"
+#include "lenses/LensIds.h"
 #include "analysis/AnalysisBus.h"
 #include "analysis/AnalysisFrame.h"
 #include "analysis/AnalysisThread.h"
@@ -44,8 +47,31 @@ public:
 
     juce::AudioProcessorEditor* createEditor() override;
     void releaseResources() override;
+    // Periscope (audit PAR-05): writes the current UI lens index into the detached state copy without
+    // notifying the host while switching lenses.
+    void getStateInformation (juce::MemoryBlock& destData) override;
     // Se re-lee la configuración de lentes del ValueTree y se empuja al motor (ver setLensDefaults()).
     void setStateInformation (const void* data, int sizeInBytes) override;
+
+    // Periscope (audit PAR-05): switch lens from the UI without host automation or REAPER undo steps.
+    int  uiLensIndex() const noexcept;
+    void setUiLensIndex (int index);
+    // Detached copy of apvts.state with the current UI lens index synced into the PARAM node.
+    juce::ValueTree copyStateWithUiLens();
+
+    // Periscope (audit RT-08): remember the keyboard cursor across editor close/reopen (in memory only).
+    std::pair<int, int> savedLensCursor (int lensIndex) const noexcept
+    {
+        if (lensIndex < 0 || lensIndex >= kNumLenses) return { 0, 0 };
+        return savedPanelCursor[(size_t) lensIndex];
+    }
+    void setSavedLensCursor (int lensIndex, int group, int row) noexcept
+    {
+        if (lensIndex >= 0 && lensIndex < kNumLenses)
+            savedPanelCursor[(size_t) lensIndex] = { group, row };
+    }
+    int  savedPluginPanelRow() const noexcept { return savedPluginRow; }
+    void setSavedPluginPanelRow (int row) noexcept { savedPluginRow = juce::jmax (0, row); }
 
     // ==== lo que lee la lente (message thread) ====
     TripleBuffer<AnalysisFrame>& analysis() noexcept       { return frames; }
@@ -246,7 +272,7 @@ public:
 
     juce::String referencePath() const { return apvts.state.getProperty (kRefPath, juce::String()).toString(); }
     // Nombre del archivo que el estado pide y NO está. Vacío si no falta nada.
-    juce::String referenceMissingName() const { return refMissing; }
+    juce::String referenceMissingName() const;
 
     bool         referenceBusy() const noexcept     { return fileAnalyzer != nullptr && fileAnalyzer->busy(); }
     float        referenceProgress() const noexcept { return fileAnalyzer != nullptr ? fileAnalyzer->progress() : 0.0f; }
@@ -316,6 +342,8 @@ protected:
     void prepareEngine (const juce::dsp::ProcessSpec& spec) override;
     // Periscope (audit M3): A/B and user presets replace the whole state; the engine must hear about it.
     void stateReplaced() override { syncLensSettings(); }
+    // Periscope (audit PAR-05): getStateInformation, PresetManager and ABState all include the UI lens index.
+    juce::ValueTree copyPluginState() override { return copyStateWithUiLens(); }
     // Periscope: an analyser never changes the sound (In, Out and In Phase of the base are inert here).
     bool isListenOnly() const override { return true; }
 
@@ -365,10 +393,13 @@ private:
     // ===== 55: el analizador de VERDICT, aparte del de la referencia (ver el comentario de arriba).
     void                          syncVerdictFile (bool onlyIfChanged = false);
     std::unique_ptr<FileAnalyzer> verdictAnalyzer;
-    juce::String                  refMissing;   // nombre del archivo que el estado pide y no está
     // Periscope: what each analyzer was last started on (path, plus the range for the reference); empty when
     // nothing was started or it was cleared. Read and written on the message thread only.
     juce::String                  refStartedKey, verdictStartedPath;
+
+    // Periscope (audit RT-08): in-memory cursor positions per lens and for the plugin panel.
+    std::array<std::pair<int, int>, kNumLenses> savedPanelCursor {};
+    int savedPluginRow = 0;
     // ========================================================================================================
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TelescopeProcessor)

@@ -33,6 +33,7 @@ void FileAnalyzer::start (const juce::File& f, std::optional<double> fromS, std:
     pending     = f;
     pendingFrom = fromS;
     pendingTo   = toS;
+    lastMissing.store (false, std::memory_order_release);
     progressValue.store (0.0f, std::memory_order_release);
     running.store (true, std::memory_order_release);
     startThread();
@@ -81,6 +82,7 @@ void FileAnalyzer::publish (const RangeMeasurement& m)
         latest     = m.analysis;
         latestSpan = span;
     }
+    lastMissing.store (m.status == RangeMeasurement::Status::fileNotFound, std::memory_order_release);
     rev.fetch_add (1, std::memory_order_acq_rel);
 }
 
@@ -100,8 +102,9 @@ void FileAnalyzer::run()
 
     publish (m);
     progressValue.store (1.0f, std::memory_order_release);
-    running.store (false, std::memory_order_release);
+    // Notify before clearing busy() so callers waiting on !busy() already see the updated engine state.
     if (onFinished) onFinished();
+    running.store (false, std::memory_order_release);
 }
 
 // ========================================================================================================

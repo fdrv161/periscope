@@ -27,6 +27,8 @@ public:
     // Periscope (audit M3): called after a user preset replaced the whole state, so the plugin can push it to
     // its engine (replaceState alone tells nobody).
     std::function<void()> onStateReplaced;
+    // Periscope (audit PAR-05): optional state snapshot hook (e.g. to include UI-only lens index).
+    std::function<juce::ValueTree()> copyStateFn;
     void next();                                // recorre la lista visible (fábrica + user), envuelve
     void prev();
     Current current() const { return cur; }
@@ -34,7 +36,7 @@ public:
 
     // User presets (disco)
     juce::File userDir() const;
-    void saveUser (const juce::String& name);
+    bool saveUser (const juce::String& name);
     void deleteUser (const juce::File& f);
     juce::Array<juce::File> userPresets() const { return users; }
     void rescanUser();

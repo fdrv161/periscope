@@ -67,8 +67,10 @@ public:
     // Corta el análisis en curso y espera a que el worker salga. Idempotente.
     void cancel();
 
-    bool  busy() const noexcept     { return running.load (std::memory_order_acquire); }
-    float progress() const noexcept { return progressValue.load (std::memory_order_acquire); }
+    bool  busy() const noexcept         { return running.load (std::memory_order_acquire); }
+    float progress() const noexcept     { return progressValue.load (std::memory_order_acquire); }
+    // Periscope (audit M8): true when the last finished run found no file on disk (checked off the message thread).
+    bool  fileNotFound() const noexcept { return lastMissing.load (std::memory_order_acquire); }
 
     // El último resultado. Mientras `busy()` es true, es el resultado ANTERIOR (o uno vacío): el worker
     // publica una sola vez, al final. Copia bajo lock — la llama el message thread, no el audio thread.
@@ -118,6 +120,7 @@ private:
     juce::String              pendingName;
 
     std::atomic<bool>         running       { false };
+    std::atomic<bool>         lastMissing   { false };
     std::atomic<float>        progressValue { 0.0f };
     std::atomic<juce::uint32> rev           { 0 };
 

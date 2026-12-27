@@ -248,6 +248,8 @@ TEST_CASE ("telescope: los estados de TONAL BALANCE se dicen con palabras", "[te
     reopened.prepareToPlay (kSr, 512);
     reopened.setEnabledModules (telescope::kSpectrum | telescope::kReference | telescope::kLoudness);
     reopened.setStateInformation (state.getData(), (int) state.getSize());
+    // Periscope (audit M8): file existence is checked off the message thread; wait for the worker to finish.
+    REQUIRE (telescope::test::waitUntil ([&] { return ! reopened.referenceBusy(); }, 5000));
     TonalBalanceLens reopenedLens (reopened);
     reopenedLens.setSize (900, 600);
     reopenedLens.pumpFrames (2);

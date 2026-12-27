@@ -36,6 +36,8 @@ PluginProcessorBase::PluginProcessorBase (PrivateTag, juce::String pn,
     // long after construction, so the plugin's override runs.
     abState.onStateReplaced       = [this] { stateReplaced(); };
     presetManager.onStateReplaced = [this] { stateReplaced(); };
+    abState.copyStateFn           = [this] { return copyPluginState(); };
+    presetManager.copyStateFn     = [this] { return copyPluginState(); };
 }
 
 // Inyecta los params de utilidad del sello — TODOS los plugins los heredan. IDs/rangos = ÓRBITA:
@@ -206,7 +208,7 @@ void PluginProcessorBase::handleAsyncUpdate()
 
 void PluginProcessorBase::getStateInformation (juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
+    auto state = copyPluginState();
     state.setProperty ("stateVersion", 1, nullptr);   // para migraciones futuras
     if (auto xml = state.createXml())
         copyXmlToBinary (*xml, destData);

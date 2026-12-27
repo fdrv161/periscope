@@ -26,8 +26,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout TelescopeProcessor::createPa
     // Las tres tablas de abajo son `const char*` con UTF-8 crudo: siempre por fromUTF8 (String (const char*)
     // decodifica byte a byte y "Loudness · libre" salía "Loudness Â· libre" en el host; PresetNamesTest.cpp).
     for (const auto* n : kLensNames) lensNames.add (juce::String::fromUTF8 (n));
-    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "lens", 1 },
-                                                              "Lens", lensNames, 0));
+    // Periscope (audit PAR-05): keep the parameter ID/layout for project compatibility, but mark it non-automatable
+    // so hosts do not record lens browsing as automation.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "lens", 1 }, "Lens", lensNames, 0,
+        juce::AudioParameterChoiceAttributes().withAutomatable (false)));
 
     // OBJETIVO de plataforma (ver data/StreamingTargets.h y su nota de honestidad).
     juce::StringArray targetNames;
@@ -343,18 +346,13 @@ void TelescopeProcessor::syncVerdictFile (bool onlyIfChanged)
     if (path.isEmpty()) { verdictStartedPath.clear(); return; }
 
     // Periscope: REAPER restores the state on every undo; the same file, still running or analysed to the end,
-    // keeps its result. This also keeps the message thread off the disk (an offline network share) on undo.
-    if (onlyIfChanged && path == verdictStartedPath
+    // keeps its result. Also never call existsAsFile() on the message thread (audit M8: offline network shares).
+    if (onlyIfChanged && path == verdictStartedPath && ! verdictAnalyzer->fileNotFound()
         && (verdictAnalyzer->busy() || verdictAnalyzer->result().valid))
         return;
 
-    verdictStartedPath.clear();
-    const juce::File f (path);
-    if (f.existsAsFile())
-    {
-        verdictStartedPath = path;
-        verdictAnalyzer->start (f);
-    }
+    verdictStartedPath = path;
+    verdictAnalyzer->start (juce::File (path));
 }
 
 juce::String TelescopeProcessor::verdictFileName() const
@@ -365,13 +363,48 @@ juce::String TelescopeProcessor::verdictFileName() const
 // Mismo criterio que referenceError(): el error es del archivo QUE ESTÁ CARGADO. Sin path no hay archivo.
 juce::String TelescopeProcessor::verdictFileError() const
 {
-    if (verdictAnalyzer == nullptr || verdictAnalyzer->busy() || verdictFilePath().isEmpty()) return {};
+    if (verdictAnalyzer == nullptr || verdictAnalyzer->busy() || verdictFilePath().isEmpty()
+        || verdictAnalyzer->fileNotFound()) return {};
     return verdictAnalyzer->result().error;
 }
 
 const FileAnalysis TelescopeProcessor::verdictAnalysis() const
 {
     return verdictAnalyzer != nullptr ? verdictAnalyzer->result() : FileAnalysis{};
+}
+
+int TelescopeProcessor::uiLensIndex() const noexcept
+{
+    if (const auto* param = apvts.getParameter ("lens"))
+        return juce::jlimit (0, kNumLenses - 1,
+                             juce::roundToInt (param->convertFrom0to1 (param->getValue())));
+    return 0;
+}
+
+void TelescopeProcessor::setUiLensIndex (int index)
+{
+    index = juce::jlimit (0, kNumLenses - 1, index);
+    if (auto* param = apvts.getParameter ("lens"))
+        param->setValue (param->convertTo0to1 ((float) index));
+}
+
+juce::ValueTree TelescopeProcessor::copyStateWithUiLens()
+{
+    auto state = apvts.copyState();
+    // Periscope (audit PAR-05): setUiLensIndex updates the parameter without notifying the host, so APVTS does
+    // not flush it to the ValueTree. Write the current lens into the detached copy before serialising.
+    auto lensNode = state.getChildWithProperty ("id", "lens");
+    if (lensNode.isValid())
+        lensNode.setProperty ("value", (float) uiLensIndex(), nullptr);
+    return state;
+}
+
+void TelescopeProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = copyStateWithUiLens();
+    state.setProperty ("stateVersion", 1, nullptr);
+    if (auto xml = state.createXml())
+        copyXmlToBinary (*xml, destData);
 }
 
 void TelescopeProcessor::setStateInformation (const void* data, int sizeInBytes)
@@ -456,11 +489,21 @@ void TelescopeProcessor::syncReference (bool onlyIfChanged)
         // (que puede no estar corriendo: en un host sin ventana abierta nadie bombea mensajes).
         // Accessible fork: capture the analyzer itself, not the unique_ptr. During reset() the pointer is
         // already null while ~FileAnalyzer waits for this callback; the analyzer is alive until it returns.
-        fileAnalyzer->onFinished = [this, fa = fileAnalyzer.get()] { analysisThread.setReference (fa->result()); };
+        fileAnalyzer->onFinished = [this, fa = fileAnalyzer.get()]
+        {
+            if (fa->fileNotFound()) analysisThread.clearReference();
+            else                    analysisThread.setReference (fa->result());
+        };
     }
 
     const auto path = referencePath();
-    if (path.isEmpty()) { refStartedKey.clear(); refMissing.clear(); analysisThread.clearReference(); return; }
+    if (path.isEmpty())
+    {
+        refStartedKey.clear();
+        fileAnalyzer->cancel();
+        analysisThread.clearReference();
+        return;
+    }
 
     // F4 (T6): el tramo, si el estado pide uno. Sin tramo, la llamada es la de siempre (el archivo entero).
     double from = 0.0, to = 0.0;
@@ -470,20 +513,13 @@ void TelescopeProcessor::syncReference (bool onlyIfChanged)
     // to the end, keeps its result: no new analysis, no "analysing" in the lens, no disk access on this thread.
     // The engine still has that reference, because only clearing it (which empties the key) removes it.
     const auto key = path + (ranged ? "|" + juce::String (from, 6) + "|" + juce::String (to, 6) : juce::String());
-    if (onlyIfChanged && key == refStartedKey && refMissing.isEmpty()
+    if (onlyIfChanged && key == refStartedKey && ! fileAnalyzer->fileNotFound()
         && (fileAnalyzer->busy() || fileAnalyzer->result().valid))
         return;
 
-    refStartedKey.clear();
+    // Periscope (audit M8): check file existence on the worker thread (start -> RangeAnalyzer::measure)
+    // so an offline network share cannot stall the DAW message thread on project load.
     const juce::File f (path);
-    if (! f.existsAsFile())
-    {
-        refMissing = f.getFileName();
-        analysisThread.clearReference();
-        return;
-    }
-
-    refMissing.clear();
     refStartedKey = key;
     if (ranged) fileAnalyzer->start (f, from, to);
     else        fileAnalyzer->start (f);
@@ -535,17 +571,20 @@ void TelescopeProcessor::clearReference()
     apvts.state.setProperty (kRefPath, juce::String(), nullptr);
     apvts.state.removeProperty (kRefFrom, nullptr);   // F4 (T6)
     apvts.state.removeProperty (kRefTo, nullptr);
-    refMissing.clear();
     refStartedKey.clear();
     if (fileAnalyzer != nullptr) fileAnalyzer->cancel();
     analysisThread.clearReference();
 }
 
+juce::String TelescopeProcessor::referenceMissingName() const
+{
+    if (fileAnalyzer == nullptr || fileAnalyzer->busy() || referencePath().isEmpty()) return {};
+    return fileAnalyzer->fileNotFound() ? fileAnalyzer->currentName() : juce::String();
+}
+
 juce::String TelescopeProcessor::referenceName() const
 {
-    if (refMissing.isNotEmpty()) return refMissing;
-    if (fileAnalyzer == nullptr) return {};
-    return fileAnalyzer->currentName();
+    return fileAnalyzer != nullptr ? fileAnalyzer->currentName() : juce::String();
 }
 
 // EL ERROR Y EL AVISO SON DE LA REFERENCIA QUE ESTÁ CARGADA, no del último archivo que pasó por el
@@ -555,7 +594,8 @@ juce::String TelescopeProcessor::referenceName() const
 // estado no hay referencia, y sin referencia no hay nada que advertir.
 juce::String TelescopeProcessor::referenceError() const
 {
-    if (fileAnalyzer == nullptr || fileAnalyzer->busy() || referencePath().isEmpty()) return {};
+    if (fileAnalyzer == nullptr || fileAnalyzer->busy() || referencePath().isEmpty()
+        || fileAnalyzer->fileNotFound()) return {};
     return fileAnalyzer->result().error;
 }
 

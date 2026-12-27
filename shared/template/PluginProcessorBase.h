@@ -96,6 +96,10 @@ protected:
     // Push it to the engine here (the host's setStateInformation is the plugin's own override).
     virtual void stateReplaced() {}
 
+    // PLUGIN (opcional) · Periscope (audit PAR-05): returns a detached state snapshot for getStateInformation,
+    // user preset saving and A/B snapshots (lets plugins sync UI-only state without notifying the host).
+    virtual juce::ValueTree copyPluginState() { return apvts.copyState(); }
+
     // PLUGIN (opcional): aporte extra al LED de clip 0..1 (p.ej. la reducción de tu limiter). La base ya
     // computa el empuje por pico de salida; devolvé acá el de tu limiter para que el LED tome el mayor.
     virtual float extraClipPush() const { return 0.0f; }

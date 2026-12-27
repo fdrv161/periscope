@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "a11y/SpokenFormat.h"
 #include "lenses/BandCorrelationLens.h"
 #include "lenses/CqtLens.h"
 #include "lenses/DynamicsLens.h"
@@ -75,7 +76,7 @@ struct TelescopeEditor::LensPanelSource final : a11yui::GridSource
         if (lens()->a11yTakeCursorRequest (ng, nr))
         {
             ed.a11yPanel.setCursor (ng, nr, true);
-            if (ed.currentLens >= 0) ed.panelCursor[(size_t) ed.currentLens] = { ed.a11yPanel.group(), ed.a11yPanel.row() };
+            if (ed.currentLens >= 0) ed.proc.setSavedLensCursor (ed.currentLens, ed.a11yPanel.group(), ed.a11yPanel.row());
             return {};
         }
         return message;
@@ -277,13 +278,10 @@ TelescopeEditor::TelescopeEditor (TelescopeProcessor& p)
 
     strip.onSelect = [this] (int i)
     {
-        if (auto* param = proc.apvts.getParameter ("lens"))
-        {
-            // Begin/end gesture: the host (REAPER, automation recording) sees one touch of the parameter, not a jump.
-            param->beginChangeGesture();
-            param->setValueNotifyingHost (param->convertTo0to1 ((float) i));
-            param->endChangeGesture();
-        }
+        // Periscope (audit PAR-05): update the lens without notifying the host, so browsing lenses does not
+        // spam REAPER undo history or automation.
+        proc.setUiLensIndex (i);
+        showLens (i);
     };
 
     strip.onLanguage = [this] (const juce::String& code)
@@ -300,11 +298,8 @@ TelescopeEditor::TelescopeEditor (TelescopeProcessor& p)
     proc.apvts.state.addListener (this);
     applyLanguage();
 
-    // El VALOR DEL PARÁMETRO, no getParameterAsValue(): el APVTS vuelca los parámetros al ValueTree en
-    // diferido (por timer), así que si el host ya dejó `lens` en SCOPE antes de abrir la ventana, el árbol
-    // todavía dice LOUDNESS y el editor abriría la lente equivocada. El raw value es sincrónico.
-    const auto* lensValue = proc.apvts.getRawParameterValue ("lens");
-    showLens (lensValue != nullptr ? juce::roundToInt (lensValue->load()) : 0);
+    // Read the synchronous parameter value (not the deferred ValueTree), including UI-only lens changes.
+    showLens (proc.uiLensIndex());
 
    #if TELESCOPE_HAS_EYEPIECE_INTRO
     // T8 (F4 de la 0.2): la primera vez que se abre el editor con la 0.2, la tarjeta que presenta a EYEPIECE.
@@ -328,6 +323,9 @@ TelescopeEditor::~TelescopeEditor()
     // Periscope (audit H1): the lens goes first, while the accessible grids and their sources still exist; a
     // lens being destroyed can pump the message queue (an open file dialog) and run pending async calls.
     a11yPoll.stopTimer();
+    juce::PopupMenu::dismissAllActiveMenus();
+    a11yPlugin.setLookAndFeel (nullptr);
+    if (lens != nullptr) lens->onA11yDialogClosed = nullptr;
     lens.reset();
     ThemePreference::changed().removeChangeListener (&themeListener);
     proc.apvts.state.removeListener (this);
@@ -405,8 +403,13 @@ void TelescopeEditor::showLens (int index)
     // The list and the panel follow the lens silently, wherever the change came from (click, automation, preset).
     lens->setAccessible (false);
     lens->setMouseClickGrabsKeyboardFocus (false);   // see setupAccessibility: a mouse click does not take the keyboard
+    lens->onA11yDialogClosed = [safe = juce::Component::SafePointer<TelescopeEditor> (this)]
+    {
+        if (safe != nullptr) safe->focusA11yLater (safe->a11yPanel);
+    };
     a11yLensList.setCursor (0, index, false);
-    a11yPanel.setCursor (panelCursor[(size_t) index].first, panelCursor[(size_t) index].second, false);
+    const auto saved = proc.savedLensCursor (index);
+    a11yPanel.setCursor (saved.first, saved.second, false);
     a11yPanel.toFront (false);
 
     // LENTE A DEMANDA: corren los módulos que la lente visible necesita MÁS los que no se apagan nunca
@@ -508,11 +511,12 @@ void TelescopeEditor::setupAccessibility()
     lensPanelSource = std::make_unique<LensPanelSource> (*this);
 
     a11yLensList.setSource (lensListSource.get());
+    a11yLensList.contextName = [] { return a11ytext::T ("Lenses"); };
     a11yLensList.helpText = "Lens list. Up and Down arrows choose a lens, a letter jumps to a lens by name. "
                             "Enter: go to the readings of the lens. Tab: next control. "
                             "Space starts and stops the host transport.";
     // An arrow in the list switches the lens at once, like a click on a row of the strip.
-    a11yLensList.onCursorChanged = [this] (int, int row) { if (strip.onSelect) strip.onSelect (row); };
+    a11yLensList.onCursorChanged = [this] (int, int row) { proc.setUiLensIndex (row); showLens (row); };
     a11yLensList.onEnter = [this] { focusA11y (a11yPanel); };
 
     a11yPanel.setSource (lensPanelSource.get());
@@ -530,16 +534,24 @@ void TelescopeEditor::setupAccessibility()
     a11yPanel.onEscape = [this] { focusA11y (a11yLensList); };
     a11yPanel.onCursorChanged = [this] (int g, int r)
     {
-        if (currentLens >= 0) panelCursor[(size_t) currentLens] = { g, r };
+        if (currentLens >= 0) proc.setSavedLensCursor (currentLens, g, r);
     };
 
     pluginRowsSource = std::make_unique<PluginRowsSource> (*this);
     a11yPlugin.setSource (pluginRowsSource.get());
+    a11yPlugin.setLookAndFeel (&presetMenuLaf);
     a11yPlugin.contextName = [] { return a11ytext::T ("Plugin"); };
     a11yPlugin.helpText = "Plugin controls: bypass, presets, A and B comparison, window size, language "
                           "and colour theme. Up and Down arrows: rows. Plus or minus: change. "
                           "Enter: switch, open the preset menu or the save dialog. Escape: back to the lens list.";
     a11yPlugin.onEscape = [this] { focusA11y (a11yLensList); };
+    a11yPlugin.setCursor (0, proc.savedPluginPanelRow(), false);
+    a11yPlugin.onCursorChanged = [this] (int, int r) { proc.setSavedPluginPanelRow (r); };
+
+    a11yLastRefRev     = proc.referenceRevision();
+    a11yRefWasBusy     = proc.referenceBusy();
+    a11yLastVerdictRev = proc.verdictFileRevision();
+    a11yVerdictWasBusy = proc.verdictFileBusy();
 
     a11yPoll.fn = [this] { pollLensEvents(); };
     a11yPoll.startTimerHz (4);
@@ -567,19 +579,31 @@ void TelescopeEditor::layoutAccessibility()
 
 // Preset menu for the keyboard: the same as clicking the preset name, but it opens at the panel and gives focus
 // back there when it closes (otherwise focus stays nowhere and NVDA is silent).
+void TelescopeEditor::PresetMenuLaf::preparePopupMenuWindow (juce::Component& newWindow)
+{
+    newWindow.setTitle (a11ytext::T ("Presets"));
+}
+
 void TelescopeEditor::showPresetMenuA11y()
 {
     namespace pr = ovni::presets;
     juce::PopupMenu prod, sd, user, root;
+    const auto cur = proc.presets().current();
     const auto& all = pr::factoryPresets();
     for (int i = 0; i < (int) all.size(); ++i)
     {
+        const auto name = juce::String::fromUTF8 (all[(size_t) i].name);
+        const bool active = ! cur.isUser && cur.name == name;
         auto& sub = (all[(size_t) i].category == pr::Category::Production) ? prod : sd;
-        sub.addItem (i + 1, juce::String::fromUTF8 (all[(size_t) i].name));
+        sub.addItem (i + 1, name, true, active);
     }
     int uid = 10001;
     for (auto& f : proc.presets().userPresets())
-        user.addItem (uid++, f.getFileNameWithoutExtension());
+    {
+        const auto name = f.getFileNameWithoutExtension();
+        const bool active = cur.isUser && cur.name == name;
+        user.addItem (uid++, name, true, active);
+    }
 
     root.addSubMenu (a11ytext::T ("Production"), prod);
     root.addSubMenu (a11ytext::T ("Sound design"), sd);
@@ -616,29 +640,123 @@ void TelescopeEditor::showSaveDialogA11y()
         [safe = juce::Component::SafePointer<TelescopeEditor> (this), w] (int res)
         {
             if (safe == nullptr) return;
+            juce::String outcome;
             if (res == 1)
             {
+                a11ytext::setLanguage (strings::languageOf (safe->proc.apvts.state));
                 const auto nm = w->getTextEditorContents ("name").trim();
-                if (nm.isNotEmpty()) safe->proc.presets().saveUser (nm);
+                if (nm.isEmpty())
+                    outcome = a11ytext::T ("Preset name is empty");
+                else if (safe->proc.presets().saveUser (nm))
+                    outcome = a11ytext::TF ("Preset saved: {0}", { nm });
+                else
+                    outcome = a11ytext::T ("Could not save preset");
             }
             safe->repaint();
             safe->focusA11yLater (safe->a11yPlugin);
+            if (outcome.isNotEmpty())
+            {
+                // Speak after focusA11yLater (60 ms) finishes returning focus, so the focus change does not cut it off.
+                juce::Timer::callAfterDelay (200,
+                    [ed = juce::Component::SafePointer<TelescopeEditor> (safe.getComponent()), outcome]
+                    {
+                        if (ed == nullptr || ! ed->isShowing()) return;
+                        ed->a11yPlugin.sync();
+                        ed->a11yPlugin.say (outcome, a11y::SpeechQueue::keepAll);
+                    });
+            }
         }), true);   // deleteWhenDismissed
+
+    // Periscope (audit DLG-02): AlertWindow puts initial focus on the default button; move it to the name field.
+    juce::MessageManager::callAsync ([aw = juce::Component::SafePointer<juce::AlertWindow> (w)]
+    {
+        if (aw == nullptr) return;
+        if (auto* te = aw->getTextEditor ("name"))
+        {
+            te->grabKeyboardFocus();
+            te->selectAll();
+            if (auto* h = te->getAccessibilityHandler()) h->grabFocus();
+        }
+    });
 }
 
 // A lens message is spoken from the invisible control that has focus (sounds more natural), otherwise from the
 // readings panel: the event source must be a visible control of the window, or NVDA cannot tie it to the window.
 void TelescopeEditor::pollLensEvents()
 {
-    if (lens == nullptr || ! isShowing()) return;
+    if (! isShowing()) return;
     a11ytext::setLanguage (strings::languageOf (proc.apvts.state));
-    const auto message = lens->a11yPollEvent();
-    if (message.isEmpty()) return;
+
+    juce::StringArray messages;
+    if (lens != nullptr)
+    {
+        const auto lensMsg = lens->a11yPollEvent();
+        if (lensMsg.isNotEmpty()) messages.add (lensMsg);
+    }
+
+    // Reference file analysis (tracked in the editor so switching lenses does not drop the announcement).
+    {
+        const bool busy = proc.referenceBusy();
+        const auto rev  = proc.referenceRevision();
+        if (busy && ! a11yRefWasBusy)
+            messages.add (a11ytext::T ("Analysing reference"));
+        else if (! busy && rev != a11yLastRefRev)
+        {
+            const auto err = proc.referenceError();
+            if (err.isNotEmpty())
+                messages.add (a11ytext::T ("Reference could not be read: ") + spoken::clean (err));
+            else if (proc.referenceMissingName().isEmpty() && proc.referencePath().isNotEmpty())
+            {
+                auto msg = a11ytext::T ("Reference analysed, ") + proc.referenceName();
+                double from = 0.0, to = 0.0;
+                if (proc.referenceRange (from, to))
+                    msg << a11ytext::T (", section ") << spoken::duration (from) << a11ytext::T (" to ") << spoken::duration (to);
+                messages.add (msg);
+            }
+        }
+        a11yRefWasBusy = busy;
+        if (! busy) a11yLastRefRev = rev;
+    }
+
+    // Verdict file analysis (append the headline when VerdictLens is visible and has rebuilt its report).
+    {
+        const bool busy = proc.verdictFileBusy();
+        const auto rev  = proc.verdictFileRevision();
+        if (busy && ! a11yVerdictWasBusy)
+        {
+            messages.add (a11ytext::T ("Analysing ") + proc.verdictFileName());
+        }
+        else if (! busy && rev != a11yLastVerdictRev)
+        {
+            auto* vl = dynamic_cast<VerdictLens*> (lens.get());
+            if (vl == nullptr || vl->hasReportForRevision (rev))
+            {
+                const auto err = proc.verdictFileError();
+                if (err.isNotEmpty())
+                    messages.add (a11ytext::T ("File could not be read: ") + spoken::clean (err));
+                else if (proc.verdictFilePath().isNotEmpty())
+                {
+                    auto msg = a11ytext::T ("File analysed, ") + proc.verdictFileName();
+                    if (vl != nullptr)
+                    {
+                        const auto h = vl->headlineText();
+                        if (h.isNotEmpty()) msg << ". " << spoken::clean (h);
+                    }
+                    messages.add (msg);
+                }
+                a11yLastVerdictRev = rev;
+            }
+        }
+        a11yVerdictWasBusy = busy;
+    }
+
+    if (messages.isEmpty()) return;
 
     juce::Component* source = &a11yPanel;
     for (auto* c : { &a11yLensList, &a11yPanel, &a11yPlugin })
         if (c->hasKeyboardFocus (false)) source = c;
-    a11y::announce (*source, message, a11y::SpeechQueue::keepAll);
+    for (const auto& msg : messages)
+        a11y::announce (*source, msg, a11y::SpeechQueue::keepAll);
 }
 
 // Focus after a menu or dialog closes: delayed, so JUCE and the host finish their own focus change first.
@@ -646,7 +764,14 @@ void TelescopeEditor::focusA11yLater (juce::Component& target)
 {
     juce::Timer::callAfterDelay (60, [safe = juce::Component::SafePointer<juce::Component> (&target), ed = juce::Component::SafePointer<TelescopeEditor> (this)]
     {
-        if (safe != nullptr && ed != nullptr) ed->focusA11y (*safe);
+        if (safe != nullptr && ed != nullptr)
+        {
+            // Drop stale UIA focus state so grabFocus() re-notifies NVDA after a native dialog closes.
+            if (auto* h = safe->getAccessibilityHandler())
+                if (h->hasFocus (false))
+                    h->giveAwayFocus();
+            ed->focusA11y (*safe);
+        }
     });
 }
 

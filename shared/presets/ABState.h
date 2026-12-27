@@ -20,13 +20,17 @@ public:
     // Periscope (audit M3): both slots from the current state, A active. Called after the host restores a
     // project; until the first toggle the other slot starts as a copy of the active one, so the first A/B press
     // never brings back the bare state of construction time (English, no reference, default lens settings).
-    void resync()                   { a = apvts.copyState(); b = a.createCopy(); onA = true; fresh = true; }
+    void resync()                   { a = snapshotState(); b = a.createCopy(); onA = true; fresh = true; }
     // Called after a slot replaced the whole state, so the plugin can push it to its engine.
     std::function<void()> onStateReplaced;
+    // Periscope (audit PAR-05): optional state snapshot hook (e.g. to include UI-only lens index).
+    std::function<juce::ValueTree()> copyStateFn;
     void copyActiveToOther();       // alt+click: arrancar el otro desde el activo
     char activeSlot() const { return onA ? 'A' : 'B'; }
 
 private:
+    juce::ValueTree snapshotState() const { return copyStateFn ? copyStateFn() : apvts.copyState(); }
+
     juce::AudioProcessorValueTreeState& apvts;
     juce::ValueTree a, b;
     bool onA = true;

@@ -61,10 +61,6 @@ TonalBalanceLens::TonalBalanceLens (TelescopeProcessor& p) : Lens (30), processo
         dispLive[b] = dispRef[b] = kNormBottomDb;
         dispDelta[b] = 0.0f;
     }
-    // Accessibility: track the analysis from the current state, so opening the lens does not say "done"
-    // about an old result.
-    a11yLastRevision = processor.referenceRevision();
-    a11yWasBusy      = processor.referenceBusy();
 }
 
 // Do not lose a pending section (the user stepped with the arrows and left the lens right away).
@@ -680,7 +676,7 @@ void TonalBalanceLens::paintButton (juce::Graphics& g, juce::Rectangle<int> area
 // El chooser va ASÍNCRONO: nada modal adentro de un plugin (un diálogo modal dentro del message thread de
 // un DAW es la manera más rápida de colgarle la sesión a alguien). Y por eso mismo los tests cargan por
 // API, no fabricando diálogos.
-void TonalBalanceLens::pressControl (int control)
+void TonalBalanceLens::pressControl (int control, bool fromA11y)
 {
     if (control == ctrlReset)
     {
@@ -693,12 +689,13 @@ void TonalBalanceLens::pressControl (int control)
             tr (strings::Key::chooseReference), juce::File(), kAudioFilter);
 
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [safe = juce::Component::SafePointer<TonalBalanceLens> (this)]
+                              [safe = juce::Component::SafePointer<TonalBalanceLens> (this), fromA11y]
                               (const juce::FileChooser& fc)
                               {
                                   if (safe == nullptr) return;
                                   const auto f = fc.getResult();
                                   if (f.existsAsFile()) safe->processor.loadReference (f);
+                                  if (fromA11y && safe->onA11yDialogClosed) safe->onA11yDialogClosed();
                               });
     }
     else if (control == ctrlClear)
@@ -1350,35 +1347,13 @@ void TonalBalanceLens::a11yApplyPendingSection()
     repaint();
 }
 
-// End of the background reference analysis (after loading a file or changing the section): speak the result.
+// Apply a debounced keyboard section change once the user stops stepping with the arrows.
+// File analysis announcements are tracked in TelescopeEditor::pollLensEvents so switching lenses cannot drop them.
 juce::String TonalBalanceLens::a11yPollEvent()
 {
     if (pendingFrom >= 0.0 && (juce::int32) (juce::Time::getMillisecondCounter() - pendingApplyAt) >= 0)
         a11yApplyPendingSection();
-
-    const bool busy = processor.referenceBusy();
-    const auto rev  = processor.referenceRevision();
-    juce::String message;
-
-    if (busy && ! a11yWasBusy)
-        message = a11ytext::T ("Analysing reference");
-    else if (! busy && rev != a11yLastRevision)
-    {
-        const auto err = processor.referenceError();
-        if (err.isNotEmpty())
-            message = a11ytext::T ("Reference could not be read: ") + spoken::clean (err);
-        else
-        {
-            message = a11ytext::T ("Reference analysed, ") + processor.referenceName();
-            double from = 0.0, to = 0.0;
-            if (processor.referenceRange (from, to))
-                message << a11ytext::T (", section ") << spoken::duration (from) << a11ytext::T (" to ") << spoken::duration (to);
-        }
-    }
-
-    a11yWasBusy = busy;
-    if (! busy) a11yLastRevision = rev;
-    return message;
+    return {};
 }
 
 juce::String TonalBalanceLens::a11yActivate (int group, int row)
@@ -1390,7 +1365,7 @@ juce::String TonalBalanceLens::a11yActivate (int group, int row)
             pressControl (ctrlReset);
             return a11ytext::T ("Averaging reset");
         case actLoad:
-            pressControl (ctrlLoad);
+            pressControl (ctrlLoad, true);
             return {};   // a file chooser opened; the screen reader announces it by itself
         case actClear:
             if (processor.referencePath().isEmpty()) return a11ytext::T ("No reference loaded");

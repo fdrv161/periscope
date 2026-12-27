@@ -39,6 +39,10 @@ DynamicsLens::DynamicsLens (TelescopeProcessor& p) : Lens (30), processor (p)
     threshold.setValue ((double) processor.clipThresholdDbtp(), juce::dontSendNotification);
     threshold.onValueChange = [this] { processor.setClipThresholdDbtp ((float) threshold.getValue()); };
     addAndMakeVisible (threshold);
+    // Periscope (audit FOC-07): the readings panel exposes the clip threshold; keep the painted knob out of focus.
+    threshold.setAccessible (false);
+    threshold.setWantsKeyboardFocus (false);
+    threshold.setMouseClickGrabsKeyboardFocus (false);
 
     timelineBuf.reserve ((size_t) kTimelineSeconds);
 }

@@ -178,8 +178,9 @@ public:
     {
         juce::StringArray parts;
         if (contextName) parts.add (contextName());
-        if (source != nullptr && source->groupCount() > 1) parts.add (source->groupName (grp));
-        if (source != nullptr && source->rowCount (grp) > 0 && source->isAdjustable (grp, rw))
+        const int groups = source != nullptr ? source->groupCount() : 0;
+        if (groups > 1) parts.add (source->groupName (grp));
+        if (groups > 0 && source->rowCount (grp) > 0 && source->isAdjustable (grp, rw))
             parts.add (a11ytext::T ("plus or minus to change"));
         parts.removeEmptyStrings();
         return parts.joinIntoString (", ");
@@ -210,7 +211,7 @@ public:
         sync();
         if (editing && source != nullptr && handleEditKey (key)) return true;
         if (key.getKeyCode() == juce::KeyPress::F1Key && ! key.getModifiers().isAnyModifierKeyDown()
-            && source != nullptr && source->rowCount (grp) > 0)
+            && source != nullptr && source->groupCount() > 0 && source->rowCount (grp) > 0)
         {
             const auto help = source->rowHelp (grp, rw);
             if (help.isNotEmpty()) { say (help, a11y::SpeechQueue::keepAll); return true; }
@@ -223,8 +224,8 @@ public:
         const bool plain = ! mods.isAnyModifierKeyDown();
         const bool ctrl  = mods.isCtrlDown() && ! mods.isAltDown() && ! mods.isShiftDown();
         const bool alt   = mods.isAltDown() && ! mods.isCtrlDown() && ! mods.isShiftDown();
-        const int  rows  = source->rowCount (grp);
         const int  groups = source->groupCount();
+        const int  rows   = groups > 0 ? source->rowCount (grp) : 0;
 
         // Plus and minus (main keyboard and numpad) change the value by a step. The character comes from
         // getTextCharacter: on the main keyboard "+" is Shift+"=", so "=" counts as plus too.
@@ -268,14 +269,15 @@ public:
         if (ctrl && code == juce::KeyPress::homeKey) { moveTo (0, 0, true); return true; }
         if (ctrl && code == juce::KeyPress::endKey)
         {
-            moveTo (groups - 1, source->rowCount (groups - 1) - 1, true);
+            if (groups > 0)
+                moveTo (groups - 1, source->rowCount (groups - 1) - 1, true);
             return true;
         }
 
-        // Periscope: Ctrl+C copies the current row, Ctrl+Shift+C the whole group (its name, then one row per line), as
-        // the text that is spoken. A screen reader user can paste readings into notes or a chat instead of retyping
-        // them; a sighted user would take a screenshot. Letters arrive as upper-case key codes.
-        if ((code == 'C' || code == 'c') && mods.isCtrlDown() && ! mods.isAltDown())
+        // Periscope: Ctrl+C (Cmd+C on macOS) copies the current row, Ctrl+Shift+C (Cmd+Shift+C) the whole group
+        // (its name, then one row per line), as the text that is spoken. A screen reader user can paste readings
+        // into notes or a chat instead of retyping them; a sighted user would take a screenshot.
+        if ((code == 'C' || code == 'c') && mods.isCommandDown() && ! mods.isAltDown())
         {
             if (rows <= 0) return true;
             if (mods.isShiftDown())
@@ -283,7 +285,7 @@ public:
                 juce::StringArray lines;
                 if (groups > 1) lines.add (source->groupName (grp));
                 for (int r = 0; r < rows; ++r) lines.add (rowText (grp, r));
-                juce::SystemClipboard::copyTextToClipboard (lines.joinIntoString ("\r\n"));
+                juce::SystemClipboard::copyTextToClipboard (lines.joinIntoString (juce::NewLine::getDefault()));
                 say (a11ytext::TF ("Group copied, {0} rows", { juce::String (rows) }));
             }
             else
@@ -320,7 +322,9 @@ public:
         if (! mods.isCtrlDown() && ! mods.isAltDown() && ! mods.isCommandDown())
         {
             auto typed = key.getTextCharacter();
-            if (mods.isShiftDown() && ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9')))
+            // Periscope (audit KEY-06): only map Shift+digit to the digit key code; mapping Shift+A..Z overwrote
+            // non-Latin characters (e.g. Cyrillic) with the Latin key code.
+            if (mods.isShiftDown() && (code >= '0' && code <= '9'))
                 typed = (juce::juce_wchar) code;   // Shift+digit gives "!": take the digit itself
             if (typed >= 33 && typed != 127)
             {
@@ -343,7 +347,7 @@ private:
     // Changes the value of the current row. If it changed, speak only the new value; at the edge, silence.
     void applyStep (int step)
     {
-        if (source == nullptr || source->rowCount (grp) <= 0) return;
+        if (source == nullptr || source->groupCount() <= 0 || source->rowCount (grp) <= 0) return;
         if (! source->isAdjustable (grp, rw)) { say (a11ytext::T ("Read only")); return; }
         if (source->adjust (grp, rw, step)) say (source->rowValue (grp, rw));
     }
@@ -364,12 +368,18 @@ private:
         }
         if (code == juce::KeyPress::upKey)       { applyStep (kStep);     return true; }
         if (code == juce::KeyPress::downKey)     { applyStep (-kStep);    return true; }
+        if (code == juce::KeyPress::rightKey)    { applyStep (kStep);     return true; }
+        if (code == juce::KeyPress::leftKey)     { applyStep (-kStep);    return true; }
         if (code == juce::KeyPress::pageUpKey)   { applyStep (kCoarse);   return true; }
         if (code == juce::KeyPress::pageDownKey) { applyStep (-kCoarse);  return true; }
         if (code == juce::KeyPress::endKey)      { applyStep (kExtreme);  return true; }
         if (code == juce::KeyPress::homeKey)     { applyStep (-kExtreme); return true; }
-        if (code == juce::KeyPress::F5Key)       { say (source->rowValue (grp, rw)); return true; }
-        if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey) return true;   // stay on the row
+        if (code == juce::KeyPress::F5Key)
+        {
+            if (source->groupCount() > 0 && source->rowCount (grp) > 0)
+                say (source->rowValue (grp, rw));
+            return true;
+        }
         return false;
     }
 
@@ -397,6 +407,7 @@ private:
 
     void searchByInitial (juce::juce_wchar initial, int direction)
     {
+        if (source == nullptr || source->groupCount() <= 0) return;
         const int rows = source->rowCount (grp);
         if (rows <= 0) return;
         const auto target = juce::CharacterFunctions::toLowerCase (initial);

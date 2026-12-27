@@ -110,10 +110,21 @@ private:
     std::unique_ptr<LensListSource>   lensListSource;
     std::unique_ptr<LensPanelSource>  lensPanelSource;
     std::unique_ptr<PluginRowsSource> pluginRowsSource;
+    // Periscope (audit DLG-04): give the accessible preset popup menu a spoken window title.
+    struct PresetMenuLaf final : juce::LookAndFeel_V4
+    {
+        void preparePopupMenuWindow (juce::Component& newWindow) override;
+    } presetMenuLaf;
+
     a11yui::A11yGrid a11yLensList { juce::AccessibilityRole::list };
     a11yui::A11yGrid a11yPanel    { juce::AccessibilityRole::list };
     a11yui::A11yGrid a11yPlugin   { juce::AccessibilityRole::list };
-    std::array<std::pair<int, int>, kNumLenses> panelCursor {};   // where the readings cursor was in each lens
+
+    // Track background file analyses in the editor so switching lenses does not drop the completion speech.
+    juce::uint32 a11yLastRefRev = 0;
+    bool         a11yRefWasBusy = false;
+    juce::uint32 a11yLastVerdictRev = 0;
+    bool         a11yVerdictWasBusy = false;
 
     // Polls the lens a few times a second for messages to speak without a key press (file analysis finished).
     // A separate object rather than inheriting Timer, so the editor does not get a second timerCallback.
