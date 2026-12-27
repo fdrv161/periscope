@@ -633,7 +633,15 @@ void TelescopeEditor::showSaveDialogA11y()
 {
     auto* w = new juce::AlertWindow (a11ytext::T ("Save preset"), a11ytext::T ("Preset name:"), juce::MessageBoxIconType::NoIcon, this);
     w->addTextEditor ("name", a11ytext::T ("My Preset"), a11ytext::T ("Preset name"));
-    if (auto* te = w->getTextEditor ("name")) te->setTitle (a11ytext::T ("Preset name"));
+    if (auto* te = w->getTextEditor ("name"))
+    {
+        te->setTitle (a11ytext::T ("Preset name"));
+        // TextEditor swallows Escape by default; forward it so Esc cancels the dialog from the name field.
+        te->onEscapeKey = [aw = juce::Component::SafePointer<juce::AlertWindow> (w)]
+        {
+            if (aw != nullptr) aw->exitModalState (0);
+        };
+    }
     w->addButton (a11ytext::T ("Save"),   1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton (a11ytext::T ("Cancel"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     w->enterModalState (true, juce::ModalCallbackFunction::create (
