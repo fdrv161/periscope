@@ -894,6 +894,25 @@ juce::String VerdictLens::a11yRowName (int group, int row) const
     return spoken::clean (juce::String::fromUTF8 (list[(size_t) juce::jlimit (0, (int) list.size() - 1, row)]->text.c_str()));
 }
 
+juce::String VerdictLens::a11yQuickSummary() const
+{
+    const auto& s = rep.summary;
+    if (! s.heard || (processor.verdictMode() == TelescopeProcessor::verdictFile && processor.verdictFileBusy()))
+        return spoken::clean (stateText());
+
+    juce::StringArray parts;
+    const auto headline = spoken::clean (headlineText());
+    if (headline.isNotEmpty()) parts.add (headline);
+    if (std::isfinite (s.integrated) && s.integrated > kSilenceDb + 1.0f)
+        parts.add (a11ytext::T ("Integrated") + ", " + spoken::trimmed (s.integrated, 1) + a11ytext::T (" LUFS"));
+    if (std::isfinite (s.lra))
+        parts.add (a11ytext::T ("Loudness range") + ", " + spoken::trimmed (s.lra, 1) + a11ytext::T (" LU"));
+    if (std::isfinite (s.plr)) parts.add (a11ytext::T ("PLR") + ", " + spoken::dB (s.plr));
+    if (std::isfinite (s.truePeakMax) && s.truePeakMax > kSilenceDb + 1.0f)
+        parts.add (a11ytext::T ("True peak max") + ", " + spoken::trimmed (s.truePeakMax, 1) + a11ytext::T (" dBTP"));
+    return parts.isEmpty() ? spoken::clean (stateText()) : parts.joinIntoString (". ");
+}
+
 juce::String VerdictLens::a11yRowValue (int group, int row) const
 {
     if (group == gSummary)

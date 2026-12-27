@@ -642,6 +642,17 @@ std::vector<int> CqtLens::a11yLoudestNotes() const
     return picked;
 }
 
+juce::String CqtLens::a11yQuickSummary() const
+{
+    if (binsSeen < 3 || bpoSeen <= 0 || ! std::isfinite (fMinSeen) || fMinSeen <= 0.0f)
+        return a11ytext::T ("no data yet");
+    const auto estimated = std::isfinite (keyConfidence) && std::isfinite (keyTimeFraction)
+        ? a11yRowValue (0, crKey) : a11ytext::T ("not estimated yet");
+    const auto picked = a11yLoudestNotes();
+    return a11ytext::T ("Key") + ", " + estimated + ". " + a11ytext::T ("Loudest note") + ", "
+         + (picked.empty() ? a11ytext::T ("none") : a11yNoteValue (picked.front()));
+}
+
 juce::String CqtLens::a11yRowValue (int group, int row) const
 {
     if (group == 1)
@@ -665,7 +676,11 @@ juce::String CqtLens::a11yRowValue (int group, int row) const
     const auto picked = a11yLoudestNotes();
     const int i = row - kFirstNoteRow;
     if (i >= (int) picked.size()) return a11ytext::T ("none");
-    const int k = picked[(size_t) i];
+    return a11yNoteValue (picked[(size_t) i]);
+}
+
+juce::String CqtLens::a11yNoteValue (int k) const
+{
     const double hz = (double) fMinSeen * std::pow (2.0, (double) k / (double) bpoSeen);
     return spoken::noteWithCents (noteForFrequency (hz)) + ", " + spoken::hz (hz) + ", "
          + spoken::db (targetDb[(size_t) k], a11yRangeDb());

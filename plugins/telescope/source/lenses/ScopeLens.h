@@ -85,6 +85,7 @@ public:
     int          a11yRowCount (int group) const override;
     juce::String a11yRowName (int group, int row) const override;
     juce::String a11yRowValue (int group, int row) const override;
+    juce::String a11yQuickSummary() const override;
     bool         a11yIsAdjustable (int group, int row) const override;
     bool         a11yAdjust (int group, int row, int step) override;
     juce::String a11yPictureValue() const;   // the goniometer and the needle over 10 seconds, in words

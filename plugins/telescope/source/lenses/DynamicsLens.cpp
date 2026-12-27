@@ -484,6 +484,16 @@ juce::String DynamicsLens::a11yRowName (int group, int row) const
     return a11ytext::T (names[juce::jlimit (0, (int) kDynRows - 1, row)]);
 }
 
+juce::String DynamicsLens::a11yQuickSummary() const
+{
+    juce::StringArray parts;
+    if (psrValid && std::isfinite (psr)) parts.add (a11ytext::T ("PSR") + ", " + a11yRowValue (0, drPsr));
+    if (plrValid && std::isfinite (plr)) parts.add (a11ytext::T ("PLR") + ", " + a11yRowValue (0, drPlr));
+    if (crestValid && std::isfinite (crestDb)) parts.add (a11ytext::T ("Crest factor") + ", " + a11yRowValue (0, drCrest));
+    if (clipEvents > 0) parts.add (a11ytext::T ("Clip events") + ", " + juce::String ((juce::int64) clipEvents));
+    return parts.isEmpty() ? a11ytext::T ("no reading yet") : parts.joinIntoString (". ");
+}
+
 juce::String DynamicsLens::a11yRowValue (int group, int row) const
 {
     if (group == 1)

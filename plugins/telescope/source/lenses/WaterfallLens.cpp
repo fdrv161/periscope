@@ -663,6 +663,11 @@ juce::String WaterfallLens::a11yRowName (int group, int row) const
     return a11ytext::T (sets[juce::jlimit (0, (int) kNumControls - 1, row)]);
 }
 
+juce::String WaterfallLens::a11yQuickSummary() const
+{
+    return a11yRowValue (0, 0);
+}
+
 juce::String WaterfallLens::a11yRowValue (int group, int row) const
 {
     if (group == 0)

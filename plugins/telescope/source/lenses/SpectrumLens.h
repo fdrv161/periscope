@@ -84,6 +84,8 @@ public:
     int          a11yRowCount (int group) const override;
     juce::String a11yRowName (int group, int row) const override;
     juce::String a11yRowValue (int group, int row) const override;
+    juce::String a11yQuickSummary() const override;
+    juce::String a11yToggleFreeze() override;
     juce::String a11yRowQ (int group, int row) const override;
     bool         a11yIsAdjustable (int group, int row) const override;
     bool         a11yAdjust (int group, int row, int step) override;
@@ -99,6 +101,8 @@ protected:
     void renderStatic (juce::Graphics&, int width, int height) override;
     void paintLive (juce::Graphics&) override;
     bool advanceFrame() override;
+    // Keep checking for resets while frozen, without animating the snapshot.
+    bool prefersReducedMotion() const override { return ! frozen && Lens::prefersReducedMotion(); }
 
 private:
     static constexpr double kMinHz = 20.0, kMaxHz = 20000.0;
@@ -108,7 +112,7 @@ private:
 
     struct Zones
     {
-        juce::Rectangle<int> plot, dbScale, freqAxis, footer;
+        juce::Rectangle<int> plot, dbScale, freqAxis, footer, freezeBadge;
         juce::Rectangle<int> button[kNumControls];
     };
     Zones zonesFor (int w, int h) const;
@@ -116,7 +120,8 @@ private:
     double freqAtX (int x) const;               // x en coords del componente
     float  xForFreq (double hz) const;
 
-    void rebuildColumns (const SpectrumFrame& f);
+    void rebuildColumns();
+    void rebuildDisplayColumns();
     // 57b — EL RASTERIZADOR PROPIO. Arma las curvas a resolución de DISPOSITIVO sobre la caché y la
     // devuelve al plano lógico de un solo blit. Ver el bloque grande de SpectrumLens.cpp.
     void rasteriseCurves (float physScale);
@@ -151,9 +156,14 @@ private:
     // dentro de yForDb() —que corre una vez por columna de píxel— costaba 10 ms de pintado. Se refrescan
     // una vez por frame y una vez por horneado, que es cuando pueden cambiar.
     Spectrum::Settings sets;
+    Spectrum::Settings frozenSettings;
+    bool frozen = false;
+    bool frozenResized = false;
+    bool freezeHovered = false;
 
     // Estado del último frame leído (no se copia el SpectrumFrame entero: son 260 KB).
     juce::uint32 lastFrameIndex = 0xffffffffu;
+    juce::uint32 lastResetGeneration = 0;
     int          fftSizeSeen = 0, numBinsSeen = 0, channelSeen = 0;
     int          lastSmoothIdx = -1;   // ver advanceFrame: los ajustes que cambian el dibujo
     bool visiblyMoved (float now, float before) const noexcept;   // el piso de silencio (ver el .cpp)

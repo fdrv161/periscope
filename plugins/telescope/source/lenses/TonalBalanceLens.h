@@ -89,6 +89,7 @@ public:
     int          a11yRowCount (int group) const override;
     juce::String a11yRowName (int group, int row) const override;
     juce::String a11yRowValue (int group, int row) const override;
+    juce::String a11yQuickSummary() const override;
     bool         a11yIsActivatable (int group, int row) const override;
     juce::String a11yActivate (int group, int row) override;
     bool         a11yIsAdjustable (int group, int row) const override;
@@ -189,7 +190,7 @@ private:
     // FileAnalysis, so they are read again only when a new analysis is published.
     struct RefLoudness { bool valid = false; float integrated = kSilenceDb, lra = 0.0f, truePeak = kSilenceDb; };
     const RefLoudness& a11yRefLoudness() const;
-    juce::String       a11yCompareValue (int row) const;
+    juce::String       a11yCompareValue (int row, bool adviceOnly = false) const;
     // Periscope: the first glance at the difference curve, as Spectrum's shape and tilt rows against its line.
     juce::String       a11yShapeVsReference (bool withQ = false) const;   // withQ: the Q key on that row
     juce::String       a11yRowQ (int group, int row) const override;

@@ -477,6 +477,11 @@ void SpectrogramLens::a11yShowProbe()
     repaint();
 }
 
+juce::String SpectrogramLens::a11yQuickSummary() const
+{
+    return a11yRowValue (0, prTime);
+}
+
 juce::String SpectrogramLens::a11yRowValue (int group, int row) const
 {
     if (group == 0)

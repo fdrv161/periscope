@@ -1388,6 +1388,24 @@ juce::String FieldLens::a11yRowName (int group, int row) const
     return spoken::hz (kOctaveHz[juce::jlimit (0, kOctaves - 1, row)]) + a11ytext::T (" octave");
 }
 
+juce::String FieldLens::a11yQuickSummary() const
+{
+    if (shownGrid.empty()) return a11ytext::T ("no data yet");
+    float bestEnergy = kSilentEnergy;
+    int best = -1;
+    for (int o = 0; o < kOctaves; ++o)
+    {
+        const auto s = octaveStats (shownGrid, o);
+        if (std::isfinite (s.energy) && std::isfinite (s.centre) && s.energy > bestEnergy)
+        {
+            bestEnergy = s.energy;
+            best = o;
+        }
+    }
+    if (best < 0) return a11ytext::T ("silent");
+    return a11yRowName (0, best) + ", " + a11yRowValue (0, best);
+}
+
 juce::String FieldLens::a11yRowValue (int group, int row) const
 {
     if (group == 1)
@@ -1403,7 +1421,11 @@ juce::String FieldLens::a11yRowValue (int group, int row) const
 
     if (shownGrid.empty()) return a11ytext::T ("no data yet");
     float loudest = 0.0f;
-    for (int o = 0; o < kOctaves; ++o) loudest = juce::jmax (loudest, octaveStats (shownGrid, o).energy);
+    for (int o = 0; o < kOctaves; ++o)
+    {
+        const auto e = octaveStats (shownGrid, o).energy;
+        if (std::isfinite (e)) loudest = juce::jmax (loudest, e);
+    }
 
     const auto s = octaveStats (shownGrid, juce::jlimit (0, kOctaves - 1, row));
     if (s.energy <= kSilentEnergy || loudest <= kSilentEnergy) return a11ytext::T ("silent");

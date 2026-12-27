@@ -514,7 +514,7 @@ void TelescopeEditor::setupAccessibility()
     a11yLensList.contextName = [] { return a11ytext::T ("Lenses"); };
     a11yLensList.helpText = "Lens list. Up and Down arrows choose a lens, a letter jumps to a lens by name. "
                             "Enter: go to the readings of the lens. Tab: next control. "
-                            "Space starts and stops the host transport.";
+                            "F2: quick summary. F3: freeze in Spectrum. Space starts and stops the host transport.";
     // An arrow in the list switches the lens at once, like a click on a row of the strip.
     a11yLensList.onCursorChanged = [this] (int, int row) { proc.setUiLensIndex (row); showLens (row); };
     a11yLensList.onEnter = [this] { focusA11y (a11yPanel); };
@@ -525,7 +525,7 @@ void TelescopeEditor::setupAccessibility()
                          "Enter on a setting: edit mode, then Up and Down arrows change it, Page Up and Page Down "
                          "make a bigger step, Enter or Escape finish. Enter on an action: do it. "
                          "Alt plus arrows also change a value. F5: read the row again with a fresh value. "
-                         "Some rows have their own help on F1. "
+                         "Some rows have their own help on F1. F2: quick summary. F3: freeze in Spectrum. "
                          "Escape: back to the lens list. Space starts and stops the host transport.";
     a11yPanel.contextName = [this]
     {
@@ -543,7 +543,8 @@ void TelescopeEditor::setupAccessibility()
     a11yPlugin.contextName = [] { return a11ytext::T ("Plugin"); };
     a11yPlugin.helpText = "Plugin controls: bypass, presets, A and B comparison, window size, language "
                           "and colour theme. Up and Down arrows: rows. Plus or minus: change. "
-                          "Enter: switch, open the preset menu or the save dialog. Escape: back to the lens list.";
+                          "Enter: switch, open the preset menu or the save dialog. Escape: back to the lens list. "
+                          "F2: quick summary. F3: freeze in Spectrum.";
     a11yPlugin.onEscape = [this] { focusA11y (a11yLensList); };
     a11yPlugin.setCursor (0, proc.savedPluginPanelRow(), false);
     a11yPlugin.onCursorChanged = [this] (int, int r) { proc.setSavedPluginPanelRow (r); };
@@ -563,6 +564,17 @@ void TelescopeEditor::setupAccessibility()
         c->syncLanguage = [this] { a11ytext::setLanguage (strings::languageOf (proc.apvts.state)); };
         c->setExplicitFocusOrder (order++);
         c->onTab = [this, c] (bool forward) { cycleA11yFocus (*c, forward); };
+        c->onQuickSummary = [this]
+        {
+            const auto* active = activeLens();
+            return active != nullptr ? active->a11yQuickSummary() : juce::String();
+        };
+        c->onFreezeToggle = [this]
+        {
+            auto* active = activeLens();
+            const auto text = active != nullptr ? active->a11yToggleFreeze() : juce::String();
+            return text.isNotEmpty() ? text : a11ytext::T ("Freeze is only available in Spectrum");
+        };
         addToCanvas (*c);
     }
 }

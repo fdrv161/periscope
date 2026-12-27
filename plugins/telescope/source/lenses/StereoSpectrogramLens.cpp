@@ -562,6 +562,11 @@ void StereoSpectrogramLens::a11yShowProbe()
     repaint();
 }
 
+juce::String StereoSpectrogramLens::a11yQuickSummary() const
+{
+    return a11yRowValue (0, prTime);
+}
+
 juce::String StereoSpectrogramLens::a11yRowValue (int group, int row) const
 {
     if (group == 0)

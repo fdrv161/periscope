@@ -77,6 +77,7 @@ public:
     int          a11yRowCount (int group) const override;
     juce::String a11yRowName (int group, int row) const override;
     juce::String a11yRowValue (int group, int row) const override;
+    juce::String a11yQuickSummary() const override;
     bool         a11yIsAdjustable (int group, int row) const override;
     bool         a11yAdjust (int group, int row, int step) override;
     bool         a11yIsActivatable (int group, int row) const override;
@@ -146,6 +147,7 @@ private:
     int   probeMidi = 69;            // 69 = A 4, 440 Hz
     bool  cursorToProbe = false;     // Enter on a note asked the readings cursor to go to the probe
     std::vector<int> a11yLoudestNotes() const;   // the bins of the loudest notes, loudest first
+    juce::String a11yNoteValue (int bin) const;
     int a11yRangeDb() const;                     // Periscope: the floor of the plot in dB
     void  a11yShowProbe();           // the crosshair follows the probe, for a sighted helper
 

@@ -1015,6 +1015,17 @@ juce::String TonalBalanceLens::a11yRowName (int group, int row) const
     }
 }
 
+juce::String TonalBalanceLens::a11yQuickSummary() const
+{
+    if (! data.refValid || processor.referenceBusy() || processor.referenceMissingName().isNotEmpty()
+        || processor.referenceError().isNotEmpty()) return spoken::clean (stateText());
+
+    const auto advice = a11yCompareValue (cmpLoudness, true);
+    if (! data.liveValid) return advice;
+    return advice + ". " + a11ytext::T ("Tilt against the reference") + ", " + a11yTiltVsReference()
+         + ". " + a11ytext::T ("Largest band difference") + ", " + a11yRowValue (tbSummary, kSummaryFixedRows);
+}
+
 juce::String TonalBalanceLens::a11yRowValue (int group, int row) const
 {
     if (group == tbActions)
@@ -1146,7 +1157,7 @@ juce::String TonalBalanceLens::a11yTiltVsReference() const
     std::vector<double> xs, ys;
     for (int b = 0; b < ReferenceFrame::kNumBands; ++b)
     {
-        if (! comparable[b] || kThirdOctaveHz[b] < 50.0 || kThirdOctaveHz[b] > 10000.0) continue;
+        if (! comparable[b] || ! std::isfinite (data.deltaDb[b]) || kThirdOctaveHz[b] < 50.0 || kThirdOctaveHz[b] > 10000.0) continue;
         xs.push_back (std::log2 (kThirdOctaveHz[b] / 1000.0));
         ys.push_back (data.deltaDb[b]);
     }
@@ -1210,7 +1221,7 @@ const TonalBalanceLens::RefLoudness& TonalBalanceLens::a11yRefLoudness() const
 
 // Periscope: one comparison row. The reference comes from its file analysis (same meter as live, so the numbers
 // compare directly); the mix from the live loudness meter, which always runs.
-juce::String TonalBalanceLens::a11yCompareValue (int row) const
+juce::String TonalBalanceLens::a11yCompareValue (int row, bool adviceOnly) const
 {
     if (! data.refValid) return a11ytext::T ("no reference loaded");
     const auto& ref = a11yRefLoudness();
@@ -1231,7 +1242,9 @@ juce::String TonalBalanceLens::a11yCompareValue (int row) const
     {
         case cmpLoudness:
         {
-            if (! live.integratedValid) return a11ytext::T ("play your mix to measure it") + ", " + a11ytext::TF ("reference {0}", { lufs (ref.integrated) });
+            if (! std::isfinite (ref.integrated)) return a11ytext::T ("no reading yet");
+            if (! live.integratedValid || ! std::isfinite (live.integrated))
+                return a11ytext::T ("play your mix to measure it") + ", " + a11ytext::TF ("reference {0}", { lufs (ref.integrated) });
             // How far the reference's fader has to move so that both play equally loud.
             const float d = ref.integrated - live.integrated;
             const auto amount = spoken::dB (std::abs (d), 1);
@@ -1239,7 +1252,7 @@ juce::String TonalBalanceLens::a11yCompareValue (int row) const
             if (std::abs (d) < 0.1f) advice = a11ytext::T ("same loudness");
             else if (d > 0.0f)       advice = a11ytext::TF ("reference louder by {0}, turn it down by {0}", { amount });
             else                     advice = a11ytext::TF ("reference quieter by {0}, turn it up by {0}", { amount });
-            return advice + "; " + both (lufs (live.integrated), lufs (ref.integrated));
+            return adviceOnly ? advice : advice + "; " + both (lufs (live.integrated), lufs (ref.integrated));
         }
         case cmpRange:
             if (! live.integratedValid) return a11ytext::T ("play your mix to measure it");
@@ -1288,7 +1301,7 @@ std::vector<int> TonalBalanceLens::a11yLargestDiffs() const
 {
     std::vector<int> bands;
     for (int b = 0; b < ReferenceFrame::kNumBands; ++b)
-        if (comparable[b]) bands.push_back (b);
+        if (comparable[b] && std::isfinite (data.deltaDb[b])) bands.push_back (b);
     std::sort (bands.begin(), bands.end(), [this] (int x, int y)
                { return std::abs (data.deltaDb[x]) > std::abs (data.deltaDb[y]); });
     if ((int) bands.size() > kA11yDiffs) bands.resize ((size_t) kA11yDiffs);

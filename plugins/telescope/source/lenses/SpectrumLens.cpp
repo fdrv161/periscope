@@ -107,6 +107,8 @@ SpectrumLens::Zones SpectrumLens::zonesFor (int w, int h) const
     z.freqAxis = body.removeFromBottom (kAxisH);
     z.dbScale  = body.removeFromLeft (kScaleW);
     z.plot     = body;
+    auto badgeArea = z.plot.reduced (6);
+    z.freezeBadge = badgeArea.removeFromTop (20).removeFromRight (84);
     z.freqAxis = z.freqAxis.withLeft (z.plot.getX()).withRight (z.plot.getRight());
     return z;
 }
@@ -120,6 +122,12 @@ void SpectrumLens::resized()
         colDb[s].assign (n, SpectrumFrame::kFloorDb);
         colHold[s].assign (n, SpectrumFrame::kFloorDb);
         dispDb[s].assign (n, SpectrumFrame::kFloorDb);
+    }
+    if (a11yHasFrame)
+    {
+        sets = processor.spectrumSettings();
+        rebuildDisplayColumns();
+        frozenResized = frozen;
     }
     Lens::resized();
 }
@@ -198,33 +206,32 @@ void SpectrumLens::renderStatic (juce::Graphics& g, int width, int height)
 // De los bins del frame a UNA entrada por columna de píxel. Cada columna toma el máximo de los bins que
 // le tocan; donde una columna cae entre dos bins (graves con FFT chica), interpola LINEALMENTE EN dB, que
 // es lo que hace que la curva no escalone en los graves.
-void SpectrumLens::rebuildColumns (const SpectrumFrame& f)
+void SpectrumLens::rebuildColumns()
 {
     const int width = zones.plot.getWidth();
-    if (width <= 0 || f.numBins <= 1) return;
+    if (width <= 0) return;
 
-    const double binHz = f.binHz();
-    const int    nSpec = spectrumNumSpectra (f.channelMode);
+    const double binHz = a11yBinHz;
 
     // Periscope 1.1.0: W of the chosen weighting (Slope included) at each column centre. Recomputed only when the
     // curve, the slope, the sample rate (K depends on it) or the width change: K costs a complex biquad per column.
-    if (colWeightWidth != width || colWeightCurve != sets.weighting || colWeightSlope != sets.slopeDbPerOct
-        || colWeightSr != f.sr)
+    if (a11yHasFrame && (colWeightWidth != width || colWeightCurve != sets.weighting
+                        || colWeightSlope != sets.slopeDbPerOct || colWeightSr != srSeen))
     {
         colWeight.resize ((size_t) width);
         for (int x = 0; x < width; ++x)
             colWeight[(size_t) x] = weighting::db (sets.weighting,
                                                    std::sqrt (freqAtX (zones.plot.getX() + x) * freqAtX (zones.plot.getX() + x + 1)),
-                                                   f.sr, sets.slopeDbPerOct);
+                                                   srSeen, sets.slopeDbPerOct);
         colWeightWidth = width;
         colWeightCurve = sets.weighting;
         colWeightSlope = sets.slopeDbPerOct;
-        colWeightSr    = f.sr;
+        colWeightSr    = srSeen;
     }
 
     for (int s = 0; s < SpectrumFrame::kMaxSpectra; ++s)
     {
-        if (s >= nSpec)
+        if (! a11yHasFrame || s >= a11ySpectra)
         {
             std::fill (colDb[s].begin(), colDb[s].end(), SpectrumFrame::kFloorDb);
             std::fill (colHold[s].begin(), colHold[s].end(), SpectrumFrame::kFloorDb);
@@ -243,31 +250,59 @@ void SpectrumLens::rebuildColumns (const SpectrumFrame& f)
             float db = SpectrumFrame::kFloorDb, hd = SpectrumFrame::kFloorDb;
             if (k1 > k0)
             {
-                for (int k = juce::jmax (0, k0); k < juce::jmin (f.numBins, k1); ++k)
+                for (int k = juce::jmax (0, k0); k < juce::jmin (a11yBins, k1); ++k)
                 {
-                    db = juce::jmax (db, f.magDb[s][k]);
-                    hd = juce::jmax (hd, f.holdDb[s][k]);
+                    db = juce::jmax (db, a11yMag[s][k]);
+                    hd = juce::jmax (hd, a11yHold[s][k]);
                 }
             }
             else
             {
                 const double pos = centre / binHz;
-                const int    ka  = juce::jlimit (0, f.numBins - 1, (int) std::floor (pos));
-                const int    kb  = juce::jlimit (0, f.numBins - 1, ka + 1);
+                const int    ka  = juce::jlimit (0, a11yBins - 1, (int) std::floor (pos));
+                const int    kb  = juce::jlimit (0, a11yBins - 1, ka + 1);
                 const auto   t   = (float) juce::jlimit (0.0, 1.0, pos - (double) ka);
-                db = f.magDb[s][ka]  + t * (f.magDb[s][kb]  - f.magDb[s][ka]);
-                hd = f.holdDb[s][ka] + t * (f.holdDb[s][kb] - f.holdDb[s][ka]);
+                db = a11yMag[s][ka]  + t * (a11yMag[s][kb]  - a11yMag[s][ka]);
+                hd = a11yHold[s][ka] + t * (a11yHold[s][kb] - a11yHold[s][ka]);
             }
 
             // Periscope: the weighting replaces spectrumDisplayDb's slope; with Slope it is the same tilt.
             colDb[s][(size_t) x]   = db + colWeight[(size_t) x];
             colHold[s][(size_t) x] = hd + colWeight[(size_t) x];
         }
-
-        std::copy (f.bands[s],     f.bands[s]     + SpectrumFrame::kNumThird, bandDb[s]);
-        std::copy (f.bandsHold[s], f.bandsHold[s] + SpectrumFrame::kNumThird, bandHold[s]);
-        std::copy (f.bark[s],      f.bark[s]      + SpectrumFrame::kNumBark,  barkDb[s]);
     }
+}
+
+void SpectrumLens::rebuildDisplayColumns()
+{
+    rebuildColumns();
+    for (int s = 0; s < SpectrumFrame::kMaxSpectra; ++s) dispDb[s] = colDb[s];
+}
+
+juce::String SpectrumLens::a11yToggleFreeze()
+{
+    if (frozen)
+    {
+        frozen = false;
+        lastFrameIndex = 0xffffffffu;
+        shapeSmooth = -1;
+        shapeTimeMs = 0;
+        advanceFrame();
+        repaint();
+        return a11ytext::T ("Spectrum unfrozen");
+    }
+    if (! a11yHasFrame) return a11ytext::T ("No spectrum data yet");
+
+    frozen = true;
+    frozenResized = false;
+    sets = frozenSettings = processor.spectrumSettings();
+    lastSmoothIdx = processor.spectrumSmoothIndex();
+    if (sets.rangeDb() != lastRangeDb) invalidateStatic();
+    rebuildDisplayColumns();
+    // Use this exact snapshot rather than the throttled list of peaks from an older frame.
+    shapeSmooth = -1;
+    repaint();
+    return a11ytext::T ("Spectrum frozen");
 }
 
 // EL PISO DE SILENCIO. El plot va de 0 dB a −rango; por debajo, la curva queda clavada en el borde. En
@@ -288,23 +323,51 @@ bool SpectrumLens::advanceFrame()
     const auto prevSets = sets;
     sets = processor.spectrumSettings();
     const int  smooth = processor.spectrumSmoothIndex();
-    const bool settingsChanged = ! (sets == prevSets) || smooth != lastSmoothIdx;
+    const bool smoothChanged = smooth != lastSmoothIdx;
+    const bool settingsChanged = sets != prevSets || smoothChanged;
     lastSmoothIdx = smooth;
 
     // Referencia, no copia: el SpectrumFrame son ~260 KB y sólo hace falta hasta el final de esta función.
     const auto& f = processor.spectrum().read();
-    const bool  geometry = f.fftSize != fftSizeSeen || f.channelMode != channelSeen;
-    const bool  fresh = f.frameIndex != lastFrameIndex || geometry;
+    const bool wasFrozen = frozen;
+    const bool reset = f.resetGeneration != lastResetGeneration;
+    if (frozen)
+    {
+        const auto& old = frozenSettings;
+        const bool engineChanged = sets.fftOrder != old.fftOrder || sets.window != old.window
+            || sets.overlapIndex != old.overlapIndex || sets.channel != old.channel || sets.avgMode != old.avgMode
+            || sets.avgSeconds != old.avgSeconds || sets.peakHold != old.peakHold
+            || sets.holdDecayDbPerSec != old.holdDecayDbPerSec || sets.masking != old.masking;
+        if (engineChanged || reset || ! f.hasData || (f.sr > 0.0 && f.sr != srSeen) || f.frameIndex < lastFrameIndex)
+        {
+            frozen = false;
+            shapeSmooth = -1;
+        }
+        else
+        {
+            lastFrameIndex = f.frameIndex;
+            const bool viewChanged = sets.slopeDbPerOct != old.slopeDbPerOct || sets.weighting != old.weighting
+                || sets.rangeDbIndex != old.rangeDbIndex || sets.bandsMode != old.bandsMode || smoothChanged;
+            if (viewChanged) rebuildDisplayColumns();
+            if (sets.rangeDb() != lastRangeDb && viewChanged) invalidateStatic();
+            frozenSettings = sets;
+            const bool changed = viewChanged || frozenResized;
+            frozenResized = false;
+            return changed;
+        }
+    }
+    const bool  geometry = f.fftSize != fftSizeSeen || f.channelMode != channelSeen || f.sr != srSeen;
+    const bool  fresh = reset || f.frameIndex != lastFrameIndex || f.hasData != a11yHasFrame || geometry || wasFrozen;
     bool holdMoved = false, maskMoved = false;
     if (fresh)
     {
         lastFrameIndex = f.frameIndex;
+        lastResetGeneration = f.resetGeneration;
         fftSizeSeen = f.fftSize;
         numBinsSeen = f.numBins;
         channelSeen = f.channelMode;
         srSeen      = f.sr;
         for (int s = 0; s < SpectrumFrame::kMaxSpectra; ++s) holdBefore[s] = colHold[s];
-        rebuildColumns (f);
 
         // Periscope: the masking of this frame; a change shows on the overlay, so it counts as movement.
         const int np = juce::jlimit (0, SpectrumFrame::kMaxMaskParts, f.maskParts);
@@ -319,13 +382,17 @@ bool SpectrumLens::advanceFrame()
         a11ySpectra  = spectrumNumSpectra (f.channelMode);
         a11yBins     = juce::jlimit (0, SpectrumFrame::kMaxBins, f.numBins);
         a11yBinHz    = f.binHz();
-        a11yHasFrame = a11yBins > 1 && a11yBinHz > 0.0;
+        a11yHasFrame = f.hasData && a11yBins > 1 && a11yBinHz > 0.0;
         ++a11yFrameSerial;
         for (int s = 0; s < a11ySpectra; ++s)
         {
             a11yMag[s].assign (f.magDb[s], f.magDb[s] + a11yBins);
             a11yHold[s].assign (f.holdDb[s], f.holdDb[s] + a11yBins);
+            std::copy (f.bands[s],     f.bands[s]     + SpectrumFrame::kNumThird, bandDb[s]);
+            std::copy (f.bandsHold[s], f.bandsHold[s] + SpectrumFrame::kNumThird, bandHold[s]);
+            std::copy (f.bark[s],      f.bark[s]      + SpectrumFrame::kNumBark,  barkDb[s]);
         }
+        rebuildColumns();
 
         // El HOLD se dibuja tal cual (no se suaviza): se mueve cuando el motor lo baja — si se ve.
         for (int s = 0; s < SpectrumFrame::kMaxSpectra && ! holdMoved; ++s)
@@ -355,7 +422,7 @@ bool SpectrumLens::advanceFrame()
     // Antes era `fresh || moved`: con el transporte parado el motor sigue publicando una FFT por hop —de
     // silencio, idéntica a la anterior— y la lente repintaba 30 veces por segundo para siempre (prompt 96).
     // Ahora cuenta lo que SE VE: la curva, el hold, la geometría del cuadro y los ajustes.
-    return moved || holdMoved || maskMoved || geometry || settingsChanged;
+    return moved || holdMoved || maskMoved || geometry || settingsChanged || wasFrozen;
 }
 
 //======================================================================================== capa viva
@@ -386,6 +453,16 @@ void SpectrumLens::paintLive (juce::Graphics& g)
 
     paintMasking (g);
     paintReadout (g);
+
+    const auto badge = zones.freezeBadge.toFloat();
+    const juce::Colour badgeInk = frozen ? th::amber : th::txt;
+    g.setColour (th::surf2);
+    g.fillRoundedRectangle (badge, 3.0f);
+    g.setColour (badgeInk.withAlpha (frozen || freezeHovered ? 0.9f : 0.3f));
+    g.drawRoundedRectangle (badge.reduced (0.5f), 3.0f, 1.0f);
+    g.setColour (badgeInk);
+    g.setFont (look::label (10.0f));
+    g.drawFittedText (tr (strings::Key::freeze), zones.freezeBadge.reduced (4, 0), juce::Justification::centred, 1);
 
     // ---- la tira de controles ----
     const juce::String avgValue = s.avgMode == Spectrum::avgNone ? tr (strings::Key::off)
@@ -922,6 +999,7 @@ void SpectrumLens::cycleControl (int control)
 
 void SpectrumLens::mouseDown (const juce::MouseEvent& e)
 {
+    if (zones.freezeBadge.contains (e.getPosition())) { a11yToggleFreeze(); return; }
     for (int i = 0; i < kNumControls; ++i)
         if (zones.button[i].contains (e.getPosition())) { cycleControl (i); return; }
 }
@@ -930,18 +1008,26 @@ void SpectrumLens::mouseMove (const juce::MouseEvent& e)
 {
     const auto p = e.getPosition();
     const int was = hovered, wasX = cursorX;
+    const bool wasFreezeHovered = freezeHovered;
+    freezeHovered = zones.freezeBadge.contains (p);
 
     hovered = -1;
     for (int i = 0; i < kNumControls; ++i)
         if (zones.button[i].contains (p)) { hovered = i; break; }
 
-    cursorX = zones.plot.contains (p) ? p.x : -1;
-    if (hovered != was || cursorX != wasX) repaint();
+    cursorX = ! freezeHovered && zones.plot.contains (p) ? p.x : -1;
+    if (hovered != was || cursorX != wasX || freezeHovered != wasFreezeHovered) repaint();
 }
 
 void SpectrumLens::mouseExit (const juce::MouseEvent&)
 {
-    if (hovered != -1 || cursorX != -1) { hovered = -1; cursorX = -1; repaint(); }
+    if (hovered != -1 || cursorX != -1 || freezeHovered)
+    {
+        hovered = -1;
+        cursorX = -1;
+        freezeHovered = false;
+        repaint();
+    }
 }
 
 //======================================================================================== accessibility
@@ -986,6 +1072,7 @@ constexpr int kSettingRows[] = { SpectrumLens::weightCurve, SpectrumLens::maskCt
                                  SpectrumLens::range, SpectrumLens::fftSize, SpectrumLens::window,
                                  SpectrumLens::overlap, SpectrumLens::channel, SpectrumLens::bandsMode };
 constexpr int kNumSettingRows = (int) (sizeof (kSettingRows) / sizeof (kSettingRows[0]));
+constexpr int kFreezeRow = kNumSettingRows;
 
 // Smoothing as the denominator of the octave fraction, 0 = off.
 int smoothDenom (int index)
@@ -1051,7 +1138,7 @@ int SpectrumLens::a11yRowCount (int group) const
     {
         case 0:  return kFirstFeatureRow + a11yFeatureRows();
         case 1:  return SpectrumFrame::kNumThird;
-        case 2:  return kNumSettingRows;
+        case 2:  return kNumSettingRows + 1;
         default: return 0;
     }
 }
@@ -1072,6 +1159,7 @@ juce::String SpectrumLens::a11yRowName (int group, int row) const
     }
     if (group == 1) return spoken::hz (kThirdOctaveHz[juce::jlimit (0, SpectrumFrame::kNumThird - 1, row)]);
 
+    if (group == 2 && row == kFreezeRow) return a11ytext::T ("Freeze");
     const int item = a11ySettingItem (row);
     static const char* const names[kNumControls] = { "FFT size", "Window", "Overlap", "Channel", "Display",
                                                      "Slope", "Average", "Peak hold", "Range", "Smoothing",
@@ -1079,8 +1167,33 @@ juce::String SpectrumLens::a11yRowName (int group, int row) const
     return a11ytext::T (names[juce::jlimit (0, kNumControls - 1, item)]);
 }
 
+juce::String SpectrumLens::a11yQuickSummary() const
+{
+    const auto prefix = frozen ? a11ytext::T ("Frozen.") + " " : juce::String();
+    if (! a11yHasFrame) return prefix + a11ytext::T ("No spectrum data yet");
+
+    const auto& sh = a11yShape();
+    juce::StringArray parts;
+    if (sh.tiltValid && std::isfinite (sh.tiltDbPerOct + sh.weightTilt))
+        parts.add (a11ytext::T ("Signal tilt") + ", " + a11yTiltValue());
+    else
+        parts.add (a11ytext::T ("not enough signal"));
+
+    int peaks = 0;
+    for (const auto& peak : sh.peaks)
+    {
+        if (! std::isfinite (peak.hz) || ! std::isfinite (peak.prominence)) continue;
+        parts.add (a11ytext::TF ("Peak {0}", { juce::String (++peaks) }) + ", " + spoken::hz (peak.hz) + ", "
+                   + a11ytext::TF ("{0} dB above surroundings", { spoken::trimmed (peak.prominence, 1) }));
+        if (peaks == 2) break;
+    }
+    if (peaks == 0) parts.add (a11ytext::T ("No prominent peaks"));
+    return prefix + parts.joinIntoString (". ");
+}
+
 juce::String SpectrumLens::a11yRowValue (int group, int row) const
 {
+    if (group == 2 && row == kFreezeRow) return frozen ? a11ytext::T ("On") : a11ytext::T ("Off");
     if (group == 2) return a11yControlValue (a11ySettingItem (row));
     if (group == 0 && row == rrMasking && ! sets.masking) return a11ytext::T ("Off");
     if (! a11yHasFrame) return a11ytext::T ("no data yet");
@@ -1168,6 +1281,12 @@ bool SpectrumLens::a11yIsAdjustable (int group, int row) const
 
 bool SpectrumLens::a11yAdjust (int group, int row, int step)
 {
+    if (group == 2 && row == kFreezeRow)
+    {
+        const bool before = frozen;
+        if (step != 0 && (step > 0) != frozen) a11yToggleFreeze();
+        return before != frozen;
+    }
     if (group == 2) return stepControl (a11ySettingItem (row), step);
     if (group != 0 || row != rrProbe) return false;
 
@@ -1185,6 +1304,7 @@ bool SpectrumLens::a11yAdjust (int group, int row, int step)
 
 bool SpectrumLens::a11yIsActivatable (int group, int row) const
 {
+    if (group == 2 && row == kFreezeRow) return true;
     if (group != 0 || row < kFirstFeatureRow || ! a11yHasFrame) return false;
     const auto& sh = a11yShape();
     return row - kFirstFeatureRow < (int) (sh.peaks.size() + sh.dips.size());
@@ -1192,6 +1312,7 @@ bool SpectrumLens::a11yIsActivatable (int group, int row) const
 
 juce::String SpectrumLens::a11yActivate (int group, int row)
 {
+    if (group == 2 && row == kFreezeRow) return a11yToggleFreeze();
     if (! a11yIsActivatable (group, row)) return {};
 
     // Enter on a peak or a dip puts the probe on it, so the user can walk around it by semitones and hear how
@@ -1218,6 +1339,8 @@ bool SpectrumLens::a11yTakeCursorRequest (int& group, int& row)
 // F1 on a row: what it is for and when to use it. Each text is one catalog key, whole.
 juce::String SpectrumLens::a11yRowHelp (int group, int row) const
 {
+    if (group == 2 && row == kFreezeRow)
+        return a11ytext::T ("Freeze holds the current spectrum without pausing analysis. Enter or F3 toggles it. Plus turns it on; minus turns it off.");
     static const char* const helps[] = {
         // 0: probe
         "Probe: the level at one note, as the plot shows it, with the Slope tilt. Plus and minus move it a semitone, "

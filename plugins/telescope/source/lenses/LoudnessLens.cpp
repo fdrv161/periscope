@@ -628,6 +628,26 @@ juce::String LoudnessLens::a11yRowName (int group, int row) const
     return a11ytext::T (names[juce::jlimit (0, (int) kLoudRows - 1, row)]);
 }
 
+juce::String LoudnessLens::a11yQuickSummary() const
+{
+    const bool integrated = latest.integratedValid && hasReading (latest.integrated) && std::isfinite (latest.integrated);
+    juce::StringArray parts;
+    if (integrated) parts.add (a11ytext::T ("Integrated") + ", " + lufs (latest.integrated));
+    if (hasReading (a11yShortTerm) && std::isfinite (a11yShortTerm))
+        parts.add (a11ytext::T ("Short-term") + ", " + lufs (a11yShortTerm, shortTermIsPartial));
+    if (hasReading (latest.truePeakMax) && std::isfinite (latest.truePeakMax))
+        parts.add (a11ytext::T ("True peak max") + ", " + dbtp (latest.truePeakMax));
+    if (parts.isEmpty()) parts.add (a11ytext::T ("no reading yet"));
+
+    const auto& target = streamingTarget (processor.targetIndex());
+    if (target.hasTarget)
+    {
+        parts.add (a11ytext::T ("Target") + ", " + lufs (target.targetLufs));
+        if (integrated) parts.add (spoken::clean (targetLine()));
+    }
+    return parts.joinIntoString (". ");
+}
+
 juce::String LoudnessLens::a11yRowValue (int group, int row) const
 {
     if (group == 1)

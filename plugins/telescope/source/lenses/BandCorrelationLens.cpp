@@ -588,6 +588,20 @@ juce::String BandCorrelationLens::a11yRowName (int group, int row) const
     }
 }
 
+juce::String BandCorrelationLens::a11yQuickSummary() const
+{
+    const auto s = summary();
+    if (! s.valid) return a11ytext::T ("no signal");
+    juce::StringArray parts;
+    if (std::isfinite (s.worstCorr))
+        parts.add (a11ytext::T ("Lowest correlation") + ", " + spoken::hz (kThirdOctaveHz[s.worstPhaseBand])
+                   + ", " + spoken::correlation (s.worstCorr));
+    if (std::isfinite (s.worstMonoDb))
+        parts.add (a11ytext::T ("Most mono loss") + ", " + spoken::hz (kThirdOctaveHz[s.worstMonoBand])
+                   + ", " + spoken::dB (s.worstMonoDb));
+    return parts.isEmpty() ? a11ytext::T ("no reading yet") : parts.joinIntoString (". ");
+}
+
 juce::String BandCorrelationLens::a11yRowValue (int group, int row) const
 {
     if (group == bcSettings)

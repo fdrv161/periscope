@@ -46,6 +46,8 @@ class FocusOverlay : public juce::Component
 public:
     std::function<void (bool forward)> onTab;
     std::function<void()>              onEscape;
+    std::function<juce::String()>       onQuickSummary;
+    std::function<juce::String()>       onFreezeToggle;
     juce::String                       helpText;   // F1; English key of the translation catalog
     // Sets the speech language of this plugin window (see A11yStrings.h): called before every key and
     // every name request from the screen reader.
@@ -82,6 +84,17 @@ public:
     void focusLost (FocusChangeType) override   { repaint(); }
 
 protected:
+    bool handleReadingShortcut (const juce::KeyPress& key)
+    {
+        if (key.getModifiers().isAnyModifierKeyDown()) return false;
+        const auto code = key.getKeyCode();
+        if (code != juce::KeyPress::F2Key && code != juce::KeyPress::F3Key) return false;
+        const auto& callback = code == juce::KeyPress::F2Key ? onQuickSummary : onFreezeToggle;
+        const auto text = callback ? callback() : juce::String();
+        if (text.isNotEmpty()) say (text, a11y::SpeechQueue::replacePrevious);
+        return true;
+    }
+
     // Common keys. true if the key was handled here.
     bool handleCommonKey (const juce::KeyPress& key)
     {
@@ -216,7 +229,7 @@ public:
             const auto help = source->rowHelp (grp, rw);
             if (help.isNotEmpty()) { say (help, a11y::SpeechQueue::keepAll); return true; }
         }
-        if (handleCommonKey (key)) return true;
+        if (handleReadingShortcut (key) || handleCommonKey (key)) return true;
         if (source == nullptr) return swallowUnknown (key);
 
         const auto mods  = key.getModifiers();
@@ -359,6 +372,7 @@ private:
         const int  code  = key.getKeyCode();
         if (code == juce::KeyPress::tabKey) { editing = false; return false; }
         if (mods.isAnyModifierKeyDown()) return false;
+        if (handleReadingShortcut (key)) return true;
 
         if (code == juce::KeyPress::returnKey || code == juce::KeyPress::escapeKey)
         {

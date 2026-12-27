@@ -1123,6 +1123,17 @@ juce::String ScopeLens::a11yRowName (int group, int row) const
     return a11ytext::T (names[juce::jlimit (0, (int) kScopeRows - 1, row)]);
 }
 
+juce::String ScopeLens::a11yQuickSummary() const
+{
+    if (isQuiet()) return a11ytext::T ("no signal");
+    juce::StringArray parts;
+    if (stereoHasSignal && std::isfinite (corr) && std::isfinite (balanceDb)) parts.add (a11yPictureValue());
+    if (std::isfinite (corr)) parts.add (a11ytext::T ("Correlation") + ", " + spoken::correlation (corr));
+    if (std::isfinite (width)) parts.add (a11ytext::T ("Width") + ", " + spoken::trimmed (width, 2));
+    if (std::isfinite (balanceDb)) parts.add (a11ytext::T ("Balance") + ", " + spoken::balance (balanceDb));
+    return parts.isEmpty() ? a11ytext::T ("no reading yet") : parts.joinIntoString (". ");
+}
+
 juce::String ScopeLens::a11yRowValue (int group, int row) const
 {
     if (group == 1)
@@ -1198,7 +1209,7 @@ juce::String ScopeLens::a11yPictureValue() const
 
     // Exclude silent hops so they are not described as very wide stereo.
     std::vector<float> v;
-    for (auto c : corrSnapshot) if (c != ShortCorrelationHistory::kSilent) v.push_back (c);
+    for (auto c : corrSnapshot) if (c != ShortCorrelationHistory::kSilent && std::isfinite (c)) v.push_back (c);
     if (v.empty()) v.push_back (corr);
     std::sort (v.begin(), v.end());
     const float median = v[v.size() / 2];

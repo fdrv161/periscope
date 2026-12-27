@@ -101,7 +101,7 @@ enum class Key
     refSpanHint,
 
     // --- Periscope 1.1.0: SPECTRUM, weighting curves and auditory masking ---
-    weighting, masking,
+    weighting, masking, freeze,
 
     count
 };
@@ -140,7 +140,7 @@ inline const std::array<const char*, (size_t) kNumKeys>& keyNames()
         "momentaryBar","shortTermBar",
         "theme","themeDark","themeLight",
         "refSpanHint",
-        "weighting","masking"
+        "weighting","masking","freeze"
     };
     return n;
 }
@@ -212,7 +212,7 @@ inline const Table& tableEn()
         "THEME","Dark","Light",
         "drag to pick a section · double-click: whole file",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "WEIGHTING","MASKING"
+        "WEIGHTING","MASKING","FREEZE"
     }};
     return t;
 }
@@ -259,7 +259,7 @@ inline const Table& tableEs()
         "TEMA","Oscuro","Claro",
         "arrastrá para elegir un tramo · doble clic: el archivo entero",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "PONDERACIÓN","ENMASCARAMIENTO"
+        "PONDERACIÓN","ENMASCARAMIENTO","CONGELAR"
     }};
     return t;
 }
@@ -308,7 +308,7 @@ inline const Table& tablePt()
         "TEMA","Escuro","Claro",
         "arraste para escolher um trecho · clique duplo: o arquivo inteiro",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "PONDERAÇÃO","MASCARAMENTO"
+        "PONDERAÇÃO","MASCARAMENTO","CONGELAR"
     }};
     return t;
 }
@@ -351,7 +351,7 @@ inline const Table& tableFr()
         "THÈME","Sombre","Clair",
         "glissez pour choisir un passage · double-clic : le fichier entier",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "PONDÉRATION","MASQUAGE"
+        "PONDÉRATION","MASQUAGE","FIGER"
     }};
     return t;
 }
@@ -394,7 +394,7 @@ inline const Table& tableDe()
         "DESIGN","Dunkel","Hell",
         "ziehen, um einen Abschnitt zu wählen · Doppelklick: ganze Datei",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "BEWERTUNG","VERDECKUNG"
+        "BEWERTUNG","VERDECKUNG","EINFRIEREN"
     }};
     return t;
 }
@@ -437,7 +437,7 @@ inline const Table& tableIt()
         "TEMA","Scuro","Chiaro",
         "trascina per scegliere un tratto · doppio clic: il file intero",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "PONDERAZIONE","MASCHERAMENTO"
+        "PONDERAZIONE","MASCHERAMENTO","BLOCCA"
     }};
     return t;
 }
@@ -483,7 +483,7 @@ inline const Table& tableRu()
         "ТЕМА","Тёмная","Светлая",
         "перетащите, чтобы выбрать участок · двойной щелчок: весь файл",
         // Periscope 1.1.0: SPECTRUM weighting and masking buttons
-        "ВЗВЕШИВАНИЕ","МАСКИРОВКА"
+        "ВЗВЕШИВАНИЕ","МАСКИРОВКА","ЗАМОРОЗИТЬ"
     }};
     return t;
 }

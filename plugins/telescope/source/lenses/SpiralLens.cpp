@@ -545,6 +545,14 @@ juce::String SpiralLens::a11yRowName (int group, int row) const
     return a11ytext::T (names[juce::jlimit (0, (int) kSpiralRows - 1, row)]);
 }
 
+juce::String SpiralLens::a11yQuickSummary() const
+{
+    if (binsSeen <= 0 || bpoSeen <= 0) return a11ytext::T ("no data yet");
+    const auto key = spoken::key (keyTonic, keyMode);
+    return a11ytext::T ("Key") + ", " + (key.isEmpty() ? a11ytext::T ("not estimated yet") : key)
+         + ". " + a11ytext::T ("Strongest pitch classes") + ", " + a11yRowValue (0, srClasses);
+}
+
 juce::String SpiralLens::a11yRowValue (int group, int row) const
 {
     if (group == 1)

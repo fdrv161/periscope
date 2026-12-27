@@ -85,8 +85,7 @@ bool Spectrum::Settings::operator== (const Settings& o) const noexcept
 bool Spectrum::Settings::needsRestartVersus (const Settings& o) const noexcept
 {
     return fftOrder != o.fftOrder || window != o.window || overlapIndex != o.overlapIndex
-        || channel != o.channel || avgMode != o.avgMode || avgSeconds != o.avgSeconds
-        || rangeDbIndex != o.rangeDbIndex;
+        || channel != o.channel || avgMode != o.avgMode || avgSeconds != o.avgSeconds;
 }
 
 //======================================================================================== ventanas
@@ -159,6 +158,7 @@ void Spectrum::applySettings (const Settings& s)
 
     const bool restart       = wanted.needsRestartVersus (current) || win.empty() || fft == nullptr;
     const bool historyMoved  = wanted.historySecIndex != current.historySecIndex;
+    const bool rangeMoved    = wanted.rangeDbIndex != current.rangeDbIndex;
     current = wanted;
 
     if (! restart)
@@ -166,8 +166,12 @@ void Spectrum::applySettings (const Settings& s)
         // Sólo cambió algo de presentación (slope, modo de bandas, hold): no se toca el análisis en curso.
         // La historia del espectrograma rehace y LIMPIA el anillo —columnas de 10 s y de 60 s tienen otra
         // capacidad— pero el análisis sigue exactamente donde estaba.
-        if (historyMoved && spectrogram != nullptr)
-            spectrogram->configure (current.historySeconds(), emitRate());
+        if (spectrogram != nullptr)
+        {
+            if (historyMoved) spectrogram->configure (current.historySeconds(), emitRate());
+            // Old spectrogram bytes use the previous range; the raw FFT does not.
+            else if (rangeMoved) spectrogram->clear();
+        }
         out.channelMode = current.channel;
         return;
     }
@@ -239,7 +243,9 @@ void Spectrum::reset()
     column.fill (0);
     if (spectrogram != nullptr) spectrogram->clear();
 
+    const auto nextGeneration = out.resetGeneration + 1u;
     out = SpectrumFrame{};
+    out.resetGeneration = nextGeneration;
     out.fftSize     = size;
     out.numBins     = bins;
     out.sr          = sr;
@@ -473,6 +479,7 @@ void Spectrum::computeFrame()
     out.sr          = sr;
     out.channelMode = current.channel;
     out.frameIndex  = emitted++;
+    out.hasData     = true;
 
     buildSpectrogramColumn();
     if (spectrogram != nullptr) spectrogram->push (column.data());

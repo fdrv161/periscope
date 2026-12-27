@@ -138,6 +138,15 @@ public:
     virtual int          a11yRowCount (int) const              { return 0; }
     virtual juce::String a11yRowName (int, int) const          { return {}; }
     virtual juce::String a11yRowValue (int, int) const         { return {}; }
+    virtual juce::String a11yQuickSummary() const
+    {
+        if (a11yGroupCount() <= 0 || a11yRowCount (0) <= 0) return name();
+        const auto label = a11yRowName (0, 0);
+        const auto value = a11yRowValue (0, 0);
+        if (label.isEmpty()) return value.isEmpty() ? name() : value;
+        return value.isEmpty() ? label : label + ", " + value;
+    }
+    virtual juce::String a11yToggleFreeze()                    { return {}; }
     virtual bool         a11yIsAdjustable (int, int) const     { return false; }
     // step is a step from a11y/A11yWidgets.h (+-1, +-10 coarse, +-1000 to the limit). true if the value changed.
     virtual bool         a11yAdjust (int, int, int)            { return false; }

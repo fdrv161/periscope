@@ -40,10 +40,12 @@ struct SpectrumFrame
     int          numBins     = 0;          // fftSize/2 + 1
     double       sr          = 0.0;
     juce::uint32 frameIndex  = 0;          // frames PUBLICADOS desde el reset (la UI detecta "hay uno nuevo")
+    juce::uint32 resetGeneration = 0;
     // Spectrum::Channel. Es la ÚNICA fuente de verdad sobre cuántos espectros trae el frame: el slot 1
     // sólo tiene algo en modo L+R (ver spectrumNumSpectra más abajo). Dos campos diciendo lo mismo son
     // dos campos que algún día se contradicen.
     int          channelMode = 0;
+    bool         hasData     = false;
 
     float magDb     [kMaxSpectra][kMaxBins]  {};
     float holdDb    [kMaxSpectra][kMaxBins]  {};
@@ -68,7 +70,9 @@ struct SpectrumFrame
         dst.numBins     = numBins;
         dst.sr          = sr;
         dst.frameIndex  = frameIndex;
+        dst.resetGeneration = resetGeneration;
         dst.channelMode = channelMode;
+        dst.hasData     = hasData;
 
         const auto n = (size_t) std::max (0, std::min (numBins, kMaxBins));
         for (int s = 0; s < kMaxSpectra; ++s)
