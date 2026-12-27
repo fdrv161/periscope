@@ -20,6 +20,14 @@ Install on Windows: extract the ZIP and copy the `Periscope.vst3` folder into `C
 
 Also in [Russian (Русский)](MANUAL.ru.md) and [Spanish (Español)](MANUAL.es.md). The English manual is the main version; the translations are updated together with it.
 
+## What's new in 1.5.0
+
+- **Quick summary (F2):** hear a short summary of the active lens from any row or panel without moving the cursor (works in all 13 lenses, even in edit mode).
+- **Spectrum freeze (F3):** hold the current Spectrum frame locally to inspect peaks and bands without pausing the DAW or background analysis. Also available via the Freeze row in Spectrum settings and the FREEZE button on the plot.
+- **Instant Dynamics and Scope:** lightweight broadband stereo readings and the 10-second correlation picture stay warm in the background, so Dynamics and Scope open with live numbers right away.
+- **Passive reference comparison:** load one reference track (in Tonal balance or Verdict) and compare without altering the audio. Verdict gains a full Reference comparison section (loudness, true peak, LRA, PLR, PSR with target deviation, crest factor and stereo), Tonal balance expands its comparison, and Loudness, Dynamics and Scope show short deltas when a reference is loaded.
+- **Accessibility and polish:** Save preset dialog focuses the name field cleanly, closes on Escape and speaks the result; FileChooser returns focus; lens switching no longer pollutes REAPER Undo; Cyrillic and Latin-1 search works without Shift; Left and Right work in edit mode; cursor positions persist; preset menus have a title and checkmark.
+
 ## What's new in 1.4.2
 
 - More stable when left running for days, for example in REAPER's Monitoring FX: memory no longer grows, and a broken plugin earlier in the chain can no longer freeze the readings.
@@ -77,11 +85,11 @@ Fixes only, found by a review of how the plugin starts, stops and restores its s
 
 - Thirteen lenses: Loudness, Dynamics, Spectrum, Spectrogram, Waterfall, CQT, Spiral, Scope, Band correlation, Stereo spectrogram, Field, Tonal balance, Verdict.
 - Three panels, reached with Tab: the lens list, the readings of the open lens, and the plugin controls (bypass, presets, A/B, size, language, theme).
-- In the readings: arrows move through rows and groups, plus and minus change a setting, Enter opens edit mode or runs an action, F5 reads a live value again, F1 gives spoken help, Escape goes back.
-- Space, function keys and the Ctrl and Alt shortcuts the plugin does not use go to your DAW while the plugin has focus; other plain keys stay in the plugin.
+- In the readings: arrows move through rows and groups, plus and minus change a setting, Enter opens edit mode or runs an action, F2 speaks a quick summary of the active lens, F3 freezes or unfreezes Spectrum, F5 reads a live value again, F1 gives spoken help, Escape goes back.
+- Space, unused function keys and the Ctrl and Alt shortcuts the plugin does not use go to your DAW while the plugin has focus; other plain keys stay in the plugin.
 - In REAPER's FX chain, F6 (an OSARA key) moves focus into the plugin, to the lens list.
 - Speech in English, Spanish, Portuguese, French, German, Italian and Russian. The screen in the same languages.
-- It never changes your audio: zero latency, bit-exact pass-through, as long as the host parameters In, Out and In Phase stay at their defaults.
+- It never changes your audio: zero latency, bit-exact pass-through.
 
 Tested with NVDA in REAPER on Windows. The macOS build is experimental.
 
