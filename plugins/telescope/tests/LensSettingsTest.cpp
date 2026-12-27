@@ -212,8 +212,9 @@ TEST_CASE ("telescope: al reactivar SCOPE la ventana de estéreo arranca limpia"
     const auto f = proc.analysis().read();
     std::printf ("SETTINGS[reactivar SCOPE] corr del primer hop = %+.4f  (ventana efectiva %.2f s)\n",
                  f.corr, f.stereoWindowSec);
-    REQUIRE (f.corr < -0.99f);            // sin el fix daría ~+0.8 (1 hop nuevo contra 9 viejos)
-    REQUIRE (f.stereoWindowSec <= 0.11f); // y la ventana EFECTIVA dice la verdad: un solo hop
+    REQUIRE (f.corr < -0.99f);            // background lightweight stereo tracked the phase flip continuously
+    // Periscope: broadband stereo stays warm in the background, so returning to SCOPE keeps the full 1 s window.
+    REQUIRE (f.stereoWindowSec >= 0.99f);
 
     ed.reset();
     proc.releaseResources();
