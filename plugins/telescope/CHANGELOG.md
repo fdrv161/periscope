@@ -7,6 +7,12 @@ La entrada de la versión publicada está **en inglés y en lenguaje de usuario*
 release y desde el sitio). El **diario de construcción** por prompt queda debajo, en castellano, tal como
 se escribió: es la historia de cómo se llegó acá, no la nota de release.
 
+## Unreleased
+
+### Fixed
+
+- **Spectrum Freeze (F3):** turning Masking off no longer unfreezes the spectrum; engine-level setting changes or resets that release freeze now announce "Spectrum unfrozen" once to the screen reader.
+
 ## 1.5.0
 
 ### New
