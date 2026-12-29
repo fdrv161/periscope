@@ -9,6 +9,10 @@ se escribió: es la historia de cómo se llegó acá, no la nota de release.
 
 ## Unreleased
 
+### Improved
+
+- **Spectrum visual hierarchy:** smoothed peaks and dips now report their height relative to the median line; Quick Summary (`F2`) now leads with up to two broad shape deviations (strongest positive and negative) plus the top peak with line offset; replaced two over-broad flatness phrases with "flat overall tilt" and "no broad deviations of X dB or more".
+
 ### Fixed
 
 - **Spectrum Freeze (F3):** turning Masking off no longer unfreezes the spectrum; engine-level setting changes or resets that release freeze now announce "Spectrum unfrozen" once to the screen reader.

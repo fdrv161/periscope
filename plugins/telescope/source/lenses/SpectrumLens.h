@@ -217,7 +217,15 @@ private:
     };
     // A peak or a dip of the curve: where it stands out from its neighbourhood, and where its sides cross half
     // of that height (loHz, hiHz).
-    struct Feature { double hz = 0.0; float db = 0.0f; float prominence = 0.0f; double loHz = 0.0, hiHz = 0.0; };
+    struct Feature
+    {
+        double hz = 0.0;
+        float db = 0.0f;
+        float prominence = 0.0f;
+        double loHz = 0.0, hiHz = 0.0;
+        float lineDeltaDb = 0.0f;
+        bool  hasLineDelta = false;
+    };
     // A stretch of the broad curve that lies away from the line: devDb is its average distance (+ above).
     struct Stretch { double loHz = 0.0, hiHz = 0.0; float devDb = 0.0f; bool fromBottom = false, toTop = false; };
     struct A11yShape

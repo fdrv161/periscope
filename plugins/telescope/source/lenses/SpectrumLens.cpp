@@ -1116,6 +1116,13 @@ void movingAverage (const std::vector<float>& src, std::vector<float>& dst, int 
 using spoken::roundHz;
 using spoken::hzNumber;
 using spoken::hzRange;
+
+juce::String a11yLineOffsetText (float deltaDb)
+{
+    const int d = juce::roundToInt (deltaDb);
+    if (d == 0) return a11ytext::T ("on the line");
+    return a11ytext::TF (d > 0 ? "{0} dB above the line" : "{0} dB below the line", { juce::String (std::abs (d)) });
+}
 }
 
 int SpectrumLens::a11ySettingItem (int row) const
@@ -1186,15 +1193,42 @@ juce::String SpectrumLens::a11yQuickSummary() const
     else
         parts.add (a11ytext::T ("not enough signal"));
 
+    std::vector<Stretch> picked;
+    if (sh.lineValid && ! sh.stretches.empty())
+    {
+        const Stretch* positive = nullptr;
+        const Stretch* negative = nullptr;
+        double positiveScore = 0.0, negativeScore = 0.0;
+        for (const auto& st : sh.stretches)
+        {
+            if (! (st.loHz > 0.0 && st.hiHz > st.loHz) || st.devDb == 0.0f) continue;
+            const double score = std::abs (st.devDb) * std::log2 (st.hiHz / st.loHz);
+            auto& best = st.devDb > 0.0f ? positive : negative;
+            auto& bestScore = st.devDb > 0.0f ? positiveScore : negativeScore;
+            if (score > bestScore)
+            {
+                best = &st;
+                bestScore = score;
+            }
+        }
+        if (positive != nullptr) picked.push_back (*positive);
+        if (negative != nullptr) picked.push_back (*negative);
+        std::sort (picked.begin(), picked.end(), [] (const Stretch& a, const Stretch& b) { return a.loHz < b.loHz; });
+        if (! picked.empty()) parts.add (stretchesText (picked));
+    }
+
+    const int maxPeaks = picked.empty() ? 2 : 1;
     int peaks = 0;
     for (const auto& peak : sh.peaks)
     {
         if (! std::isfinite (peak.hz) || ! std::isfinite (peak.prominence)) continue;
-        parts.add (a11ytext::TF ("Peak {0}", { juce::String (++peaks) }) + ", " + spoken::hz (peak.hz) + ", "
-                   + a11ytext::TF ("{0} dB above surroundings", { spoken::trimmed (peak.prominence, 1) }));
-        if (peaks == 2) break;
+        auto text = a11ytext::TF ("Peak {0}", { juce::String (++peaks) }) + ", " + spoken::hz (peak.hz) + ", "
+                  + a11ytext::TF ("{0} dB above surroundings", { spoken::trimmed (peak.prominence, 1) });
+        if (peak.hasLineDelta) text << ", " << a11yLineOffsetText (peak.lineDeltaDb);
+        parts.add (text);
+        if (peaks == maxPeaks) break;
     }
-    if (peaks == 0) parts.add (a11ytext::T ("No prominent peaks"));
+    if (peaks == 0 && picked.empty()) parts.add (a11ytext::T ("No prominent peaks"));
     return prefix + parts.joinIntoString (". ");
 }
 
@@ -1612,9 +1646,7 @@ juce::String SpectrumLens::a11yLineDeviation (double hz) const
     float level = a11yProbeLevel (0, hz, false);
     if (a11ySpectra >= 2) level = juce::jmax (level, a11yProbeLevel (1, hz, false));
     if (level <= -(float) sets.rangeDb()) return {};
-    const int d = juce::roundToInt (level - sh.lineDb);
-    if (d == 0) return a11ytext::T ("on the line");
-    return a11ytext::TF (d > 0 ? "{0} dB above the line" : "{0} dB below the line", { juce::String (std::abs (d)) });
+    return a11yLineOffsetText (level - sh.lineDb);
 }
 
 // How the curve leans on the plot: the signal's own tilt plus the slope. The line is flat, so rising to the right
@@ -1625,20 +1657,20 @@ juce::String SpectrumLens::a11yTiltValue() const
     const auto& sh = a11yShape();
     if (! sh.tiltValid) return a11ytext::T ("not enough signal");
     const float onPlot = sh.tiltDbPerOct + sh.weightTilt;   // Periscope: weightTilt is the slope with Slope
-    if (std::abs (onPlot) < 0.25f) return a11ytext::T ("flat, follows the line");
+    if (std::abs (onPlot) < 0.25f) return a11ytext::T ("flat overall tilt");
     return a11ytext::TF (onPlot > 0.0f ? "rises {0} dB per octave, brighter than the line"
                                        : "falls {0} dB per octave, darker than the line",
                          { spoken::trimmed (std::abs (onPlot), 1) });
 }
 
-// Stretches near the line are left out, so silence about a range means it follows the line.
+// Report only broad deviations that reach the threshold.
 juce::String SpectrumLens::a11yShapeValue() const
 {
     const auto& sh = a11yShape();
     if (! sh.lineValid) return a11ytext::T ("not enough signal");
     // The height first: the line is flat on the plot, so it is where the eye sees the curve lie.
     const auto line = a11ytext::TF ("line at {0}", { spoken::dB ((double) juce::roundToInt (sh.lineDb), 0) }) + "; ";
-    if (sh.stretches.empty()) return line + a11ytext::TF ("all within {0} dB of the line", { spoken::trimmed (sh.threshold, 1) });
+    if (sh.stretches.empty()) return line + a11ytext::TF ("no broad deviations of {0} dB or more", { spoken::trimmed (sh.threshold, 1) });
     return line + stretchesText (sh.stretches);
 }
 
@@ -1655,7 +1687,8 @@ juce::String SpectrumLens::a11yFeatureValue (const Feature& f, bool dip) const
         return mask.isEmpty() ? t : t + ", " + mask;
     }
     // Smoothed, a hump or a hole has no exact pitch: where it starts and ends says more (an EQ band to set).
-    const auto t = spoken::hz (f.hz) + ", " + hzRange (f.loHz, f.hiHz) + ", " + by;
+    auto t = spoken::hz (f.hz) + ", " + hzRange (f.loHz, f.hiHz) + ", " + by;
+    if (f.hasLineDelta) t << ", " << a11yLineOffsetText (f.lineDeltaDb);
     const auto mask = a11yMaskAt (f.hz);
     return mask.isEmpty() ? t : t + ", " + mask;
 }
@@ -1931,6 +1964,11 @@ const SpectrumLens::A11yShape& SpectrumLens::a11yShape() const
         const int i = cand.i;
         Feature f;
         f.prominence = cand.prominence;
+        if (shape.lineValid && view[(size_t) i] > floorDb)
+        {
+            f.lineDeltaDb  = view[(size_t) i] - shape.lineDb;
+            f.hasLineDelta = true;
+        }
 
         // Where the sides cross half of that height: the start and end of the hump or the hole.
         const float edge = dip ? view[(size_t) i] + 0.5f * cand.prominence : view[(size_t) i] - 0.5f * cand.prominence;

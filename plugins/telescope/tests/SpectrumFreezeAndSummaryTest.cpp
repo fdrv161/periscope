@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "TestHelpers.h"
 #include "lenses/SpectrumLens.h"
+#include <cmath>
 #include <regex>
 
 namespace
@@ -21,11 +22,14 @@ struct SpectrumRig
     TestSpectrumLens lens { proc };
     long long samples = 0;
 
-    SpectrumRig()
+    explicit SpectrumRig (bool live = true)
     {
         telescope::a11ytext::setLanguage ("en");
-        proc.prepareToPlay (kSampleRate, 512);
-        proc.setEnabledModules (telescope::kSpectrum | telescope::kAlwaysOnModules);
+        if (live)
+        {
+            proc.prepareToPlay (kSampleRate, 512);
+            proc.setEnabledModules (telescope::kSpectrum | telescope::kAlwaysOnModules);
+        }
         auto settings = proc.spectrumSettings();
         settings.channel = telescope::Spectrum::left;
         settings.avgMode = telescope::Spectrum::avgNone;
@@ -55,6 +59,30 @@ struct SpectrumRig
         lens.pumpFrames (1);
     }
 
+    template <typename Profile>
+    void publishShape (Profile profile)
+    {
+        // Publish directly with the worker stopped to make the shape deterministic.
+        proc.setSpectrumSmoothIndex (1);
+        auto& frames = proc.spectrum();
+        auto& frame = frames.writeSlot();
+        frame.fftSize = 1 << telescope::SpectrumFrame::kMaxFftOrder;
+        frame.numBins = frame.fftSize / 2 + 1;
+        frame.sr = kSampleRate;
+        frame.frameIndex = 1;
+        frame.channelMode = telescope::Spectrum::left;
+        frame.hasData = true;
+        for (int k = 0; k < frame.numBins; ++k)
+        {
+            const double oct = std::log2 (juce::jmax (20.0, k * frame.binHz()) / 1000.0);
+            frame.holdDb[0][k] = frame.magDb[0][k] = -40.0f + profile (oct);
+        }
+        for (int b = 0; b < telescope::SpectrumFrame::kNumThird; ++b)
+            frame.bands[0][b] = (float) (-40.0 + 10.0 * std::log10 (telescope::kThirdOctaveHz[b] / 1000.0));
+        frames.publish();
+        lens.pumpFrames (1);
+    }
+
     int freezeRow() const { return lens.a11yRowCount (2) - 1; }
 };
 
@@ -79,7 +107,8 @@ TEST_CASE ("Spectrum freeze holds the probe, features and bands as live analysis
     const auto bands = readRows (rig.lens, 1);
     REQUIRE (features.size() > 0);
     CHECK (features[0].startsWith ("Peak 1"));
-    CHECK (rig.lens.a11yQuickSummary().startsWith ("Frozen."));
+    const auto summary = rig.lens.a11yQuickSummary();
+    CHECK (summary.startsWith ("Frozen."));
 
     const auto frame = rig.proc.spectrum().read().frameIndex;
     const auto loudnessBefore = rig.proc.analysis().read().loudness;
@@ -94,6 +123,7 @@ TEST_CASE ("Spectrum freeze holds the probe, features and bands as live analysis
     CHECK (rig.lens.a11yRowValue (0, 0) == probe);
     CHECK (readRows (rig.lens, 0, 4) == features);
     CHECK (readRows (rig.lens, 1) == bands);
+    CHECK (rig.lens.a11yQuickSummary() == summary);
 
     REQUIRE (rig.lens.a11yToggleFreeze() == "Spectrum unfrozen");
     rig.lens.pumpFrames (1);
@@ -221,6 +251,117 @@ TEST_CASE ("Spectrum freeze needs a frame and releases on engine discontinuities
     rig.lens.pumpFrames (1);
     REQUIRE (announcements.size() == 1);
     CHECK (announcements[0] == telescope::a11ytext::T ("Spectrum unfrozen"));
+}
+
+TEST_CASE ("Smoothed Spectrum features speak their height against the line", "[telescope][a11y][spectrum]")
+{
+    SpectrumRig rig (false);
+    rig.publishShape ([] (double oct)
+    {
+        if (std::abs (oct) < 0.065) return -12.0f;
+        if (std::abs (oct) < 0.42) return -24.0f;
+        const double a = (oct - std::log2 (0.44)) / 0.035;
+        if (std::abs (a) < 5.0) return (float) (18.0 * std::exp (-0.5 * a * a));
+        const double high = std::abs (oct - std::log2 (7.0));
+        if (high < 0.065) return 0.0f;
+        if (high < 0.23) return -12.0f;
+        return 0.0f;
+    });
+
+    SECTION ("Smoothed peaks can be above, below or on the line")
+    {
+        CHECK (rig.lens.a11yRowValue (0, 0).endsWith ("dB above the line"));
+        bool above = false, below = false, on = false, dipBelow = false;
+        for (const auto& row : readRows (rig.lens, 0, 4))
+        {
+            if (row.startsWith ("Peak"))
+            {
+                CHECK (row.contains ("above surroundings"));
+                above |= row.endsWith ("dB above the line");
+                below |= row.endsWith ("12 dB below the line");
+                on |= row.endsWith ("on the line");
+            }
+            if (row.startsWith ("Dip"))
+                dipBelow |= row.contains ("below surroundings") && row.endsWith ("dB below the line");
+        }
+        CHECK (above);
+        CHECK (below);
+        CHECK (on);
+        CHECK (dipBelow);
+    }
+
+    SECTION ("Unsmoothed peaks retain pitch and level without a line offset")
+    {
+        rig.proc.setSpectrumSmoothIndex (0);
+        rig.lens.pumpFrames (1);
+        const std::regex pitchAndLevel (R"(A 4( (plus|minus) [0-9]+ cents)?, [0-9]+ dB above surroundings, -[0-9]+(\.[0-9]+)? dB$)");
+        bool heardPitchAndLevel = false;
+        for (const auto& row : readRows (rig.lens, 0, 4))
+        {
+            if (! row.startsWith ("Peak")) continue;
+            CHECK_FALSE (row.contains ("the line"));
+            heardPitchAndLevel |= std::regex_search (row.toStdString(), pitchAndLevel);
+        }
+        CHECK (heardPitchAndLevel);
+    }
+}
+
+TEST_CASE ("Spectrum F2 gives broad shape priority over peaks", "[telescope][a11y][spectrum]")
+{
+    SpectrumRig rig (false);
+
+    SECTION ("Only the strongest stretch of each sign and one peak are spoken")
+    {
+        rig.publishShape ([] (double oct)
+        {
+            // The strongest stretches are wider, not taller, and the negative comes first.
+            if (oct > -4.7 && oct < -3.4) return -11.0f;
+            if (oct > -2.7 && oct < -2.27) return 18.0f;
+            if (oct > -1.65 && oct < -1.2) return -15.0f;
+            if (std::abs (oct - 0.6) < 0.065) return 24.0f;
+            if (oct > 0.0 && oct < 1.3) return 11.0f;
+            if (std::abs (oct - 2.4) < 0.065) return 9.0f;
+            return 0.0f;
+        });
+        juce::StringArray stretches;
+        stretches.addLines (rig.lens.a11yRowValue (0, 2).fromFirstOccurrenceOf ("; ", false, false).replace (", ", "\n"));
+        REQUIRE (stretches.size() == 4);
+        REQUIRE (rig.lens.a11yRowName (0, 5) == "Peak 2");
+        const auto summary = rig.lens.a11yQuickSummary();
+        CHECK (summary.startsWith ("Signal tilt, flat overall tilt. " + stretches[0] + ", " + stretches[3] + ". Peak 1, "));
+        CHECK_FALSE (summary.contains (stretches[1]));
+        CHECK_FALSE (summary.contains (stretches[2]));
+        CHECK_FALSE (summary.contains ("Peak 2"));
+        CHECK (summary.contains ("dB above surroundings, 24 dB above the line"));
+    }
+
+    SECTION ("No broad stretches leaves room for two peaks")
+    {
+        rig.publishShape ([] (double oct)
+        {
+            if (std::abs (oct + 1.0) < 0.065) return 15.0f;
+            if (std::abs (oct - 1.0) < 0.065) return 12.0f;
+            if (std::abs (oct - 3.0) < 0.065) return 9.0f;
+            return 0.0f;
+        });
+        REQUIRE (rig.lens.a11yRowName (0, 6) == "Peak 3");
+        CHECK (rig.lens.a11yRowValue (0, 1) == "flat overall tilt");
+        CHECK (rig.lens.a11yRowValue (0, 2).endsWith ("no broad deviations of 4.5 dB or more"));
+        const auto summary = rig.lens.a11yQuickSummary();
+        CHECK (summary.startsWith ("Signal tilt, flat overall tilt. Peak 1, "));
+        CHECK (summary.contains ("15 dB above the line. Peak 2, "));
+        CHECK (summary.endsWith ("12 dB above the line"));
+        CHECK_FALSE (summary.contains ("Peak 3"));
+    }
+
+    SECTION ("A broad stretch without peaks needs no peak disclaimer")
+    {
+        rig.publishShape ([] (double oct) { return oct < -2.0 ? -12.0f : 0.0f; });
+        const auto summary = rig.lens.a11yQuickSummary();
+        CHECK (summary.contains ("up to "));
+        CHECK_FALSE (summary.contains ("Peak 1"));
+        CHECK_FALSE (summary.contains ("No prominent peaks"));
+    }
 }
 
 TEST_CASE ("Reading shortcuts do not move the grid cursor or leave edit mode", "[telescope][a11y]")

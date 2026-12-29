@@ -130,7 +130,6 @@ inline const Row* rows() noexcept
         { { "Correlation history", "Historial de correlación", "Histórico de correlação", "Historique de corrélation", "Korrelationsverlauf", "Cronologia della correlazione", "История корреляции" } },
         { { "over {0}: below zero {1}, below 0.5 {2}, lowest {3}", "en {0}: bajo cero {1}, bajo 0.5 {2}, mínimo {3}", "em {0}: abaixo de zero {1}, abaixo de 0.5 {2}, mínimo {3}", "sur {0} : sous zéro {1}, sous 0.5 {2}, minimum {3}", "über {0}: unter null {1}, unter 0.5 {2}, Minimum {3}", "su {0}: sotto zero {1}, sotto 0.5 {2}, minimo {3}", "за {0}: ниже нуля {1}, ниже 0.5 {2}, минимум {3}" } },
         { { "Time below the PSR target", "Tiempo bajo el objetivo de PSR", "Tempo abaixo do alvo de PSR", "Temps sous la cible PSR", "Zeit unter dem PSR-Ziel", "Tempo sotto l'obiettivo PSR", "Время ниже цели PSR" } },
-        { { ", below target", ", bajo el objetivo", ", abaixo do alvo", ", sous la cible", ", unter dem Ziel", ", sotto l'obiettivo", ", ниже цели" } },
         { { "{0} of the time below {1}, over {2}", "{0} del tiempo por debajo de {1}, en {2}", "{0} do tempo abaixo de {1}, em {2}", "{0} du temps sous {1}, sur {2}", "{0} der Zeit unter {1}, über {2}", "{0} del tempo sotto {1}, su {2}", "{0} времени ниже {1}, за {2}" } },
         { { "Comparison with the reference", "Comparación con la referencia", "Comparação com a referência", "Comparaison avec la référence", "Vergleich mit der Referenz", "Confronto con il riferimento", "Сравнение с референсом" } },
         { { "Reference comparison", "Comparación con la referencia", "Comparação com a referência", "Comparaison avec la référence", "Vergleich mit der Referenz", "Confronto con il riferimento", "Сравнение с референсом" } },
@@ -297,7 +296,7 @@ inline const Row* rows() noexcept
         { { "over {0}: below zero {1} percent of the time, lowest {2}", "en {0}: bajo cero el {1} por ciento del tiempo, mínimo {2}", "em {0}: abaixo de zero {1} por cento do tempo, mínimo {2}", "sur {0} : sous zéro {1} pour cent du temps, minimum {2}", "über {0}: {1} Prozent der Zeit unter null, Minimum {2}", "in {0}: sotto zero il {1} per cento del tempo, minimo {2}", "за {0}: ниже нуля {1} % времени, минимум {2}" } },
         { { "Signal tilt", "Pendiente de la señal", "Inclinação do sinal", "Pente du signal", "Neigung des Signals", "Pendenza del segnale", "Наклон сигнала" } },
         { { "Shape against the line", "Forma respecto a la línea", "Forma em relação à linha", "Forme par rapport à la ligne", "Form gegenüber der Linie", "Forma rispetto alla linea", "Форма относительно линии" } },
-        { { "all within {0} dB of the line", "todo dentro de {0} dB de la línea", "tudo dentro de {0} dB da linha", "tout à moins de {0} dB de la ligne", "alles innerhalb von {0} dB um die Linie", "tutto entro {0} dB dalla linea", "вся кривая в пределах {0} dB от линии" } },
+        { { "no broad deviations of {0} dB or more", "sin desviaciones amplias de {0} dB o más", "sem desvios amplos de {0} dB ou mais", "aucun écart large de {0} dB ou plus", "keine breiten Abweichungen ab {0} dB", "nessuna deviazione ampia di {0} dB o più", "нет широких отклонений от {0} dB" } },
         { { "{0} to {1}", "de {0} a {1}", "de {0} a {1}", "de {0} à {1}", "{0} bis {1}", "da {0} a {1}", "от {0} до {1}" } },
         { { "up to {0}", "hasta {0}", "até {0}", "jusqu'à {0}", "bis {0}", "fino a {0}", "до {0}" } },
         { { "above {0}", "por encima de {0}", "acima de {0}", "au-dessus de {0}", "über {0}", "sopra {0}", "выше {0}" } },
@@ -313,7 +312,7 @@ inline const Row* rows() noexcept
         { { "line at {0}", "línea en {0}", "linha em {0}", "ligne à {0}", "Linie bei {0}", "linea a {0}", "линия на {0}" } },
         { { "falls {0} dB per octave, darker than the line", "cae {0} dB por octava, más oscuro que la línea", "cai {0} dB por oitava, mais escuro que a linha", "descend de {0} dB par octave, plus sombre que la ligne", "fällt um {0} dB pro Oktave, dunkler als die Linie", "scende di {0} dB per ottava, più scuro della linea", "спадает на {0} dB на октаву, темнее линии" } },
         { { "rises {0} dB per octave, brighter than the line", "sube {0} dB por octava, más brillante que la línea", "sobe {0} dB por oitava, mais brilhante que a linha", "monte de {0} dB par octave, plus brillant que la ligne", "steigt um {0} dB pro Oktave, heller als die Linie", "sale di {0} dB per ottava, più brillante della linea", "растёт на {0} dB на октаву, ярче линии" } },
-        { { "flat, follows the line", "plana, sigue la línea", "plana, segue a linha", "plate, suit la ligne", "flach, folgt der Linie", "piatta, segue la linea", "ровно, идёт по линии" } },
+        { { "flat overall tilt", "pendiente general plana", "inclinação geral plana", "pente générale plate", "insgesamt flache Neigung", "pendenza generale piatta", "общий наклон ровный" } },
         { { "{0} dB above surroundings", "{0} dB por encima del entorno", "{0} dB acima do entorno", "{0} dB au-dessus des fréquences voisines", "{0} dB über der Umgebung", "{0} dB sopra le frequenze vicine", "на {0} dB выше соседних частот" } },
         { { "{0} dB below surroundings", "{0} dB por debajo del entorno", "{0} dB abaixo do entorno", "{0} dB sous les fréquences voisines", "{0} dB unter der Umgebung", "{0} dB sotto le frequenze vicine", "на {0} dB ниже соседних частот" } },
         { { "peaks: {0}", "picos: {0}", "picos: {0}", "pics : {0}", "Spitzen: {0}", "picchi: {0}", "пиков: {0}" } },
@@ -420,5 +419,5 @@ inline const Row* rows() noexcept
     return table;
 }
 
-inline int numRows() noexcept { return 409; }
+inline int numRows() noexcept { return 408; }
 }
