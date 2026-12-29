@@ -337,21 +337,28 @@ bool SpectrumLens::advanceFrame()
         const bool engineChanged = sets.fftOrder != old.fftOrder || sets.window != old.window
             || sets.overlapIndex != old.overlapIndex || sets.channel != old.channel || sets.avgMode != old.avgMode
             || sets.avgSeconds != old.avgSeconds || sets.peakHold != old.peakHold
-            || sets.holdDecayDbPerSec != old.holdDecayDbPerSec || sets.masking != old.masking;
+            || sets.holdDecayDbPerSec != old.holdDecayDbPerSec || (! old.masking && sets.masking);
         if (engineChanged || reset || ! f.hasData || (f.sr > 0.0 && f.sr != srSeen) || f.frameIndex < lastFrameIndex)
         {
             frozen = false;
             shapeSmooth = -1;
+            if (onA11yAnnounce) onA11yAnnounce (a11ytext::T ("Spectrum unfrozen"));
         }
         else
         {
             lastFrameIndex = f.frameIndex;
+            const bool maskingDisabled = old.masking && ! sets.masking;
+            if (maskingDisabled)
+            {
+                maskParts = 0;
+                shapeSmooth = -1;
+            }
             const bool viewChanged = sets.slopeDbPerOct != old.slopeDbPerOct || sets.weighting != old.weighting
                 || sets.rangeDbIndex != old.rangeDbIndex || sets.bandsMode != old.bandsMode || smoothChanged;
             if (viewChanged) rebuildDisplayColumns();
             if (sets.rangeDb() != lastRangeDb && viewChanged) invalidateStatic();
             frozenSettings = sets;
-            const bool changed = viewChanged || frozenResized;
+            const bool changed = viewChanged || maskingDisabled || frozenResized;
             frozenResized = false;
             return changed;
         }

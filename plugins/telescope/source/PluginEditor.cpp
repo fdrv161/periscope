@@ -325,7 +325,11 @@ TelescopeEditor::~TelescopeEditor()
     a11yPoll.stopTimer();
     juce::PopupMenu::dismissAllActiveMenus();
     a11yPlugin.setLookAndFeel (nullptr);
-    if (lens != nullptr) lens->onA11yDialogClosed = nullptr;
+    if (lens != nullptr)
+    {
+        lens->onA11yDialogClosed = nullptr;
+        lens->onA11yAnnounce = nullptr;
+    }
     lens.reset();
     ThemePreference::changed().removeChangeListener (&themeListener);
     proc.apvts.state.removeListener (this);
@@ -406,6 +410,15 @@ void TelescopeEditor::showLens (int index)
     lens->onA11yDialogClosed = [safe = juce::Component::SafePointer<TelescopeEditor> (this)]
     {
         if (safe != nullptr) safe->focusA11yLater (safe->a11yPanel);
+    };
+    lens->onA11yAnnounce = [safe = juce::Component::SafePointer<TelescopeEditor> (this)] (const juce::String& msg)
+    {
+        if (safe == nullptr || msg.isEmpty()) return;
+
+        juce::Component* source = &safe->a11yPanel;
+        for (auto* c : { &safe->a11yLensList, &safe->a11yPanel, &safe->a11yPlugin })
+            if (c->hasKeyboardFocus (false)) source = c;
+        a11y::announce (*source, msg, a11y::SpeechQueue::keepAll);
     };
     a11yLensList.setCursor (0, index, false);
     const auto saved = proc.savedLensCursor (index);

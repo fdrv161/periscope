@@ -69,7 +69,9 @@ juce::StringArray readRows (const telescope::Lens& lens, int group, int first = 
 
 TEST_CASE ("Spectrum freeze holds the probe, features and bands as live analysis continues", "[telescope][a11y][spectrum]")
 {
+    juce::StringArray announcements;
     SpectrumRig rig;
+    rig.lens.onA11yAnnounce = [&] (const juce::String& msg) { announcements.add (msg); };
     rig.feed (440.0);
     REQUIRE (rig.lens.a11yToggleFreeze() == "Spectrum frozen");
     const auto probe = rig.lens.a11yRowValue (0, 0);
@@ -98,6 +100,7 @@ TEST_CASE ("Spectrum freeze holds the probe, features and bands as live analysis
     CHECK (rig.lens.a11yRowValue (0, 0) != probe);
     CHECK (readRows (rig.lens, 1) != bands);
     CHECK_FALSE (rig.lens.a11yQuickSummary().startsWith ("Frozen."));
+    CHECK (announcements.isEmpty());
 }
 
 TEST_CASE ("Spectrum freeze keeps raw data across display changes and resize", "[telescope][a11y][spectrum]")
@@ -132,9 +135,35 @@ TEST_CASE ("Spectrum freeze keeps raw data across display changes and resize", "
     CHECK_FALSE (rig.lens.advanceFrame());
 }
 
+TEST_CASE ("Turning masking off keeps the frozen spectrum without announcing", "[telescope][a11y][spectrum]")
+{
+    juce::StringArray announcements;
+    SpectrumRig rig;
+    rig.lens.onA11yAnnounce = [&] (const juce::String& msg) { announcements.add (msg); };
+    auto settings = rig.proc.spectrumSettings();
+    settings.masking = true;
+    rig.proc.setSpectrumSettings (settings);
+    rig.feed (440.0);
+    REQUIRE (rig.lens.a11yToggleFreeze() == "Spectrum frozen");
+    REQUIRE (rig.lens.a11yRowName (0, 3) == "Masking");
+    CHECK (rig.lens.a11yRowValue (0, 3) != "Off");
+    const auto probe = rig.lens.a11yRowValue (0, 0);
+
+    settings.masking = false;
+    rig.proc.setSpectrumSettings (settings);
+    CHECK (rig.lens.advanceFrame());
+    CHECK (rig.lens.a11yRowValue (2, rig.freezeRow()) == "On");
+    CHECK (rig.lens.a11yRowValue (0, 3) == "Off");
+    CHECK (rig.lens.a11yRowValue (0, 0) == probe);
+    CHECK_FALSE (rig.lens.advanceFrame());
+    CHECK (announcements.isEmpty());
+}
+
 TEST_CASE ("Spectrum freeze needs a frame and releases on engine discontinuities", "[telescope][a11y][spectrum]")
 {
+    juce::StringArray announcements;
     SpectrumRig rig;
+    rig.lens.onA11yAnnounce = [&] (const juce::String& msg) { announcements.add (msg); };
     rig.lens.pumpFrames (1);
     const int row = rig.freezeRow();
     CHECK (rig.lens.a11yRowName (2, row) == "Freeze");
@@ -166,10 +195,32 @@ TEST_CASE ("Spectrum freeze needs a frame and releases on engine discontinuities
         settings.window = telescope::Spectrum::blackmanHarris4;
         rig.proc.setSpectrumSettings (settings);
     }
+    SECTION ("Enable masking")
+    {
+        auto settings = rig.proc.spectrumSettings();
+        REQUIRE_FALSE (settings.masking);
+        settings.masking = true;
+        rig.proc.setSpectrumSettings (settings);
+    }
+    SECTION ("Change channel")
+    {
+        auto settings = rig.proc.spectrumSettings();
+        settings.channel = telescope::Spectrum::right;
+        rig.proc.setSpectrumSettings (settings);
+    }
+    SECTION ("Change FFT order")
+    {
+        auto settings = rig.proc.spectrumSettings();
+        settings.fftOrder = telescope::Spectrum::kMinFftOrder;
+        rig.proc.setSpectrumSettings (settings);
+    }
 
     rig.lens.pumpFrames (1);
     CHECK (rig.lens.a11yRowValue (2, row) == "Off");
     CHECK_FALSE (rig.lens.a11yQuickSummary().startsWith ("Frozen."));
+    rig.lens.pumpFrames (1);
+    REQUIRE (announcements.size() == 1);
+    CHECK (announcements[0] == telescope::a11ytext::T ("Spectrum unfrozen"));
 }
 
 TEST_CASE ("Reading shortcuts do not move the grid cursor or leave edit mode", "[telescope][a11y]")

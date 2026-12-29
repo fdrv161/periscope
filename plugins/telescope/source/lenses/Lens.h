@@ -165,6 +165,7 @@ public:
     virtual juce::String a11yPollEvent()                        { return {}; }
     // Periscope (audit FOC-03): called when a file dialog opened from the keyboard closes (chosen or cancelled).
     std::function<void()> onA11yDialogClosed;
+    std::function<void (const juce::String&)> onA11yAnnounce;
 
     // Step of a setting that cycles on mouse click. From the keyboard there is no wrapping: call the same
     // "next option" the needed number of times, and stop at the edges (the editor stays silent).
