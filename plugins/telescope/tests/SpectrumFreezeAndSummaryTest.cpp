@@ -83,7 +83,7 @@ struct SpectrumRig
         lens.pumpFrames (1);
     }
 
-    int freezeRow() const { return lens.a11yRowCount (2) - 1; }
+    int freezeRow() const { return lens.a11yRowCount (2) - 2; }
 };
 
 juce::StringArray readRows (const telescope::Lens& lens, int group, int first = 0)
@@ -251,6 +251,58 @@ TEST_CASE ("Spectrum freeze needs a frame and releases on engine discontinuities
     rig.lens.pumpFrames (1);
     REQUIRE (announcements.size() == 1);
     CHECK (announcements[0] == telescope::a11ytext::T ("Spectrum unfrozen"));
+}
+
+TEST_CASE ("Spectrum reset clears the frozen spectrum without clearing Loudness", "[telescope][a11y][spectrum]")
+{
+    struct RestoreMotionPreference
+    {
+        bool before = telescope::Lens::reducedMotion();
+        ~RestoreMotionPreference() { telescope::Lens::setReducedMotion (before); }
+    } motion;
+    telescope::Lens::setReducedMotion (true);
+    juce::StringArray announcements;
+    SpectrumRig rig;
+    rig.lens.onA11yAnnounce = [&] (const juce::String& msg) { announcements.add (msg); };
+    auto settings = rig.proc.spectrumSettings();
+    settings.avgMode = telescope::Spectrum::avgInfinite;
+    settings.peakHold = true;
+    rig.proc.setSpectrumSettings (settings);
+    rig.feed (440.0);
+
+    const auto& before = rig.proc.spectrum().read();
+    REQUIRE (before.hasData);
+    const auto generation = before.resetGeneration;
+    const int toneBin = juce::roundToInt (440.0 / before.binHz());
+    REQUIRE (before.holdDb[0][toneBin] > telescope::SpectrumFrame::kFloorDb);
+    const auto loudnessBefore = rig.proc.analysis().read().loudness;
+    REQUIRE (loudnessBefore.integratedValid);
+    rig.lens.tickForTest();
+    REQUIRE (rig.lens.a11yToggleFreeze() == "Spectrum frozen");
+
+    const int freeze = rig.freezeRow(), reset = freeze + 1;
+    CHECK (rig.lens.a11yGroupName (2) == "Settings");
+    CHECK (rig.lens.a11yRowName (2, freeze) == "Freeze");
+    CHECK (rig.lens.a11yRowName (2, reset) == "Reset");
+    CHECK (rig.lens.a11yRowValue (2, reset).isEmpty());
+    CHECK_FALSE (rig.lens.a11yIsAdjustable (2, reset));
+    CHECK_FALSE (rig.lens.a11yAdjust (2, reset, 1));
+    CHECK (rig.lens.a11yIsActivatable (2, reset));
+    CHECK (rig.lens.a11yRowHelp (2, reset) == "Resets the spectrum average and peak hold without clearing Loudness or Verdict.");
+    REQUIRE (rig.lens.a11yActivate (2, reset) == "Spectrum reset");
+    CHECK (rig.lens.a11yRowValue (2, freeze) == "Off");
+
+    REQUIRE (telescope::test::waitUntil ([&] { return rig.proc.spectrum().read().resetGeneration != generation; }, 5000));
+    const auto& cleared = rig.proc.spectrum().read();
+    CHECK_FALSE (cleared.hasData);
+    CHECK (cleared.holdDb[0][toneBin] == telescope::SpectrumFrame::kFloorDb);
+    rig.lens.tickForTest();
+    CHECK (rig.lens.a11yRowValue (0, 0) == "no data yet");
+    CHECK (rig.lens.a11yRowValue (2, freeze) == "Off");
+    CHECK (announcements.isEmpty());
+    const auto loudnessAfter = rig.proc.analysis().read().loudness;
+    CHECK (loudnessAfter.integratedValid);
+    CHECK (loudnessAfter.integrated == loudnessBefore.integrated);
 }
 
 TEST_CASE ("Smoothed Spectrum features speak their height against the line", "[telescope][a11y][spectrum]")

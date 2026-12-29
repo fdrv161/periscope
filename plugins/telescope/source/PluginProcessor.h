@@ -93,6 +93,7 @@ public:
 
     // ==== control del análisis (editor → processor; atomics, NO params) ====
     void resetAnalysis() noexcept                    { analysisThread.requestReset(); }
+    void resetSpectrum() noexcept                    { analysisThread.resetSpectrum(); }
     void setAnalysisPaused (bool p) noexcept         { analysisThread.setPaused (p); }
     bool isAnalysisPaused() const noexcept           { return analysisThread.isPaused(); }
     // Lente a demanda: el editor fija la máscara según la lente visible (lo que no se ve, no se calcula).

@@ -101,8 +101,11 @@ protected:
     void renderStatic (juce::Graphics&, int width, int height) override;
     void paintLive (juce::Graphics&) override;
     bool advanceFrame() override;
-    // Keep checking for resets while frozen, without animating the snapshot.
-    bool prefersReducedMotion() const override { return ! frozen && Lens::prefersReducedMotion(); }
+    // Keep polling while frozen or waiting for the worker to publish a reset.
+    bool prefersReducedMotion() const override
+    {
+        return ! frozen && ! resetAwaitingFrame && Lens::prefersReducedMotion();
+    }
 
 private:
     static constexpr double kMinHz = 20.0, kMaxHz = 20000.0;
@@ -112,7 +115,7 @@ private:
 
     struct Zones
     {
-        juce::Rectangle<int> plot, dbScale, freqAxis, footer, freezeBadge;
+        juce::Rectangle<int> plot, dbScale, freqAxis, footer, freezeBadge, resetBtn;
         juce::Rectangle<int> button[kNumControls];
     };
     Zones zonesFor (int w, int h) const;
@@ -160,6 +163,10 @@ private:
     bool frozen = false;
     bool frozenResized = false;
     bool freezeHovered = false;
+    bool resetHovered = false;
+    bool resetAwaitingFrame = false;
+    juce::uint32 resetRequestedAt = 0;
+    void resetSpectrumAction();
 
     // Estado del último frame leído (no se copia el SpectrumFrame entero: son 260 KB).
     juce::uint32 lastFrameIndex = 0xffffffffu;

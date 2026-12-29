@@ -583,6 +583,17 @@ void AnalysisThread::run()
         if (resetRequested.exchange (false, std::memory_order_acq_rel))
             doReset();
 
+        if (spectrumResetPending.exchange (false, std::memory_order_acq_rel))
+        {
+            spectrum.reset();
+            lastSpectrumEmitted = 0;
+            if (spectrumFrames != nullptr)
+            {
+                spectrum.frame().copyTo (spectrumFrames->writeSlot());
+                spectrumFrames->publish();
+            }
+        }
+
         const int got = bus.pop (chunkL.data(), chunkR.data(), (int) chunkL.size());
         if (got <= 0)
         {

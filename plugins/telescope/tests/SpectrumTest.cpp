@@ -538,6 +538,55 @@ TEST_CASE ("telescope: el promedio exponencial llega al 63 % en tau", "[telescop
     REQUIRE_THAT (fraction, Catch::Matchers::WithinAbs (0.632, 0.05));
 }
 
+TEST_CASE ("Spectrum skips silent frames only in infinite averaging", "[telescope][spectrum]")
+{
+    auto s = baseSettings();
+    s.overlapIndex = 0;
+    s.avgSeconds = 0.1f;
+    const int fftSize = s.fftSize();
+    constexpr int kBin = 84;
+    const double freq = kBin * kSr / fftSize;
+    const auto tone = [&] (long long i) { return sinePair (i, freq, 0.1f); };
+    const auto silence = [] (long long) { return std::pair<float, float> { 0.0f, 0.0f }; };
+
+    SECTION ("Infinite averaging keeps the first tone frame and holds during silence")
+    {
+        s.avgMode = Spectrum::avgInfinite;
+        Spectrum m;
+        m.applySettings (s);
+        m.prepare (kSr);
+        feed (m, 24LL * fftSize, silence);
+        REQUIRE (m.frame().magDb[0][kBin] == SpectrumFrame::kFloorDb);
+
+        // The first tone frame covers half the Hann window, so its peak is about 6 dB lower.
+        feed (m, fftSize / 2, tone);
+        REQUIRE_THAT (m.frame().magDb[0][kBin], Catch::Matchers::WithinAbs (-26.02, 0.05));
+
+        feed (m, 48LL * fftSize, tone);
+        const float toneDb = m.frame().magDb[0][kBin];
+        // Drain the overlapping windows before checking the all-silent frames.
+        feed (m, fftSize, silence);
+        const auto& f = m.frame();
+        const std::vector<float> held (f.magDb[0], f.magDb[0] + f.numBins);
+        REQUIRE_THAT (held[kBin], Catch::Matchers::WithinAbs (toneDb, 0.05));
+        feed (m, (long long) (3 * kSr), silence);
+        for (int k = 0; k < f.numBins; ++k)
+            CHECK_THAT (f.magDb[0][k], Catch::Matchers::WithinAbs (held[(size_t) k], 0.05));
+    }
+
+    SECTION ("Exponential averaging still decays on silence")
+    {
+        s.avgMode = Spectrum::avgExp;
+        Spectrum m;
+        m.applySettings (s);
+        m.prepare (kSr);
+        feed (m, (long long) kSr, tone);
+        REQUIRE_THAT (m.frame().magDb[0][kBin], Catch::Matchers::WithinAbs (-20.0, 0.05));
+        feed (m, (long long) (3 * kSr), silence);
+        CHECK (m.frame().magDb[0][kBin] < -140.0f);
+    }
+}
+
 // ========================================================================================== 10 · canales
 TEST_CASE ("telescope: los cinco modos de canal miden lo que dicen", "[telescope][spectrum]")
 {

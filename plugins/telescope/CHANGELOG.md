@@ -15,6 +15,7 @@ se escribió: es la historia de cómo se llegó acá, no la nota de release.
 
 ### Fixed
 
+- **Spectrum:** infinite averaging ignores silence, and Reset clears the spectrum average and peak hold without clearing Loudness or Verdict.
 - **Spectrum Freeze (F3):** turning Masking off no longer unfreezes the spectrum; engine-level setting changes or resets that release freeze now announce "Spectrum unfrozen" once to the screen reader.
 
 ## 1.5.0

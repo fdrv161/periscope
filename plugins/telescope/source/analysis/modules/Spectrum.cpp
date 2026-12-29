@@ -393,8 +393,19 @@ void Spectrum::computeFrame()
 
     // ---- promediado (en POTENCIA, nunca en dB: promediar decibeles no es promediar nada físico) ----
     const double dt = (double) hop / sr;
-    avgCount += 1.0;
     const double alphaExp = 1.0 - std::exp (-dt / (double) std::max (1.0e-6f, current.avgSeconds));
+    double infiniteWeight = 0.0;
+    if (current.avgMode == avgInfinite)
+    {
+        constexpr double kInfiniteSilencePow = 1.0e-10;
+        double framePow = 0.0;
+        for (int s = 0; s < numSpectra; ++s)
+            for (int k = 0; k < bins; ++k)
+                framePow += curPow[s][(size_t) k];
+
+        if (framePow >= kInfiniteSilencePow)
+            infiniteWeight = 1.0 / ++avgCount;
+    }
 
     for (int s = 0; s < numSpectra; ++s)
     {
@@ -408,10 +419,9 @@ void Spectrum::computeFrame()
         {
             for (int k = 0; k < bins; ++k) a[(size_t) k] += alphaExp * (x[(size_t) k] - a[(size_t) k]);
         }
-        else
+        else if (infiniteWeight > 0.0)
         {
-            const double w = 1.0 / avgCount;      // media acumulada exacta desde el reset
-            for (int k = 0; k < bins; ++k) a[(size_t) k] += w * (x[(size_t) k] - a[(size_t) k]);
+            for (int k = 0; k < bins; ++k) a[(size_t) k] += infiniteWeight * (x[(size_t) k] - a[(size_t) k]);
         }
     }
 

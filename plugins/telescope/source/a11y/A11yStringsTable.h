@@ -409,6 +409,8 @@ inline const Row* rows() noexcept
         { { "Spectrum unfrozen", "Espectro descongelado", "Espectro descongelado", "Spectre réactivé", "Spektrum wieder live", "Spettro sbloccato", "Спектр разморожен" } },
         { { "No spectrum data yet", "Todavía no hay datos del espectro", "Ainda não há dados do espectro", "Pas encore de données du spectre", "Noch keine Spektraldaten", "Non ci sono ancora dati dello spettro", "Данных спектра пока нет" } },
         { { "Spectrum frozen", "Espectro congelado", "Espectro congelado", "Spectre figé", "Spektrum eingefroren", "Spettro bloccato", "Спектр заморожен" } },
+        { { "Spectrum reset", "Espectro reiniciado", "Espectro reiniciado", "Spectre réinitialisé", "Spektrum zurückgesetzt", "Spettro azzerato", "Спектр сброшен" } },
+        { { "Resets the spectrum average and peak hold without clearing Loudness or Verdict.", "Reinicia el promedio y la retención de picos del espectro sin borrar los datos de Loudness ni de Veredicto.", "Reinicia a média e a retenção de picos do espectro sem apagar os dados de Loudness nem de Veredito.", "Réinitialise la moyenne et le maintien des crêtes du spectre sans effacer les données de Loudness ni de Verdict.", "Setzt die Spektrummittelung und die Spitzenwert-Haltefunktion zurück, ohne Daten in Loudness oder Urteil zu löschen.", "Azzera la media e il mantenimento dei picchi dello spettro senza cancellare i dati di Loudness o Verdetto.", "Сбрасывает усреднение и удержание пиков в Спектре, не очищая Громкость и Вердикт." } },
         { { "Freeze", "Congelar", "Congelar", "Figer", "Einfrieren", "Blocca", "Заморозка" } },
         { { "Frozen.", "Congelado.", "Congelado.", "Figé.", "Eingefroren.", "Bloccato.", "Заморожено." } },
         { { "No prominent peaks", "Sin picos destacados", "Sem picos destacados", "Aucun pic marqué", "Keine ausgeprägten Spitzen", "Nessun picco rilevante", "Нет выраженных пиков" } },
@@ -419,5 +421,5 @@ inline const Row* rows() noexcept
     return table;
 }
 
-inline int numRows() noexcept { return 408; }
+inline int numRows() noexcept { return 410; }
 }

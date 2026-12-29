@@ -56,6 +56,7 @@ public:
     bool stop();
 
     void requestReset() noexcept   { resetRequested.store (true, std::memory_order_release); notify(); }
+    void resetSpectrum() noexcept  { spectrumResetPending.store (true, std::memory_order_release); notify(); }
     void setPaused (bool p) noexcept { paused.store (p, std::memory_order_release); }
     bool isPaused() const noexcept   { return paused.load (std::memory_order_acquire); }
 
@@ -185,6 +186,7 @@ private:
     juce::uint32 lastEnabledMask = 0;
 
     std::atomic<bool>         resetRequested { false };
+    std::atomic<bool>         spectrumResetPending { false };
     std::atomic<bool>         paused         { false };
     std::atomic<juce::uint32> enabledMask    { kLoudness };
     std::atomic<int>          stereoWindowMs { Stereo::kDefaultWindowMs };
