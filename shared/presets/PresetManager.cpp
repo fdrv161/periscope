@@ -10,10 +10,13 @@ PresetManager::PresetManager (juce::AudioProcessorValueTreeState& s, juce::Strin
             apvts.addParameterListener (wid->paramID, this);
     snapshot();
     rescanUser();
+    if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        startTimer (25);
 }
 
 PresetManager::~PresetManager()
 {
+    stopTimer();
     for (auto* p : apvts.processor.getParameters())
         if (auto* wid = dynamic_cast<juce::AudioProcessorParameterWithID*> (p))
             apvts.removeParameterListener (wid->paramID, this);
@@ -31,7 +34,12 @@ void PresetManager::snapshot()
 {
     presetSnapshot.clearQuick();
     for (auto* p : apvts.processor.getParameters())
-        presetSnapshot.add (p->getValue());     // normalizado; getValue() es sincrónico
+        presetSnapshot.add (p->getValue());
+
+    modifiedDirty.store (false, std::memory_order_release);
+    // Preserve automation that raced the snapshot read.
+    if (differsFromSnapshot())
+        modifiedDirty.store (true, std::memory_order_release);
 }
 
 bool PresetManager::differsFromSnapshot() const
@@ -46,8 +54,20 @@ bool PresetManager::differsFromSnapshot() const
 
 void PresetManager::parameterChanged (const juce::String&, float)
 {
-    const bool m = differsFromSnapshot();        // robusto: compara raw values (sincrónicos)
-    if (m != cur.modified) { cur.modified = m; sendChangeMessage(); }
+    modifiedDirty.store (true, std::memory_order_release);
+}
+
+void PresetManager::timerCallback()
+{
+    if (! modifiedDirty.exchange (false, std::memory_order_acq_rel))
+        return;
+
+    const bool modified = differsFromSnapshot();
+    if (modified != cur.modified)
+    {
+        cur.modified = modified;
+        sendChangeMessage();
+    }
 }
 
 void PresetManager::applyFactory (int index)

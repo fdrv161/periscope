@@ -25,7 +25,8 @@ PluginProcessorBase::PluginProcessorBase (PrivateTag, juce::String pn,
       apvts (*this, nullptr, "PARAMETERS", std::move (layout)),
       pluginName (std::move (pn)),
       presetManager (apvts, pluginName),
-      abState (apvts)
+      abState (apvts),
+      numFactoryPresets (presetManager.numFactory())
 {
     // Punteros atómicos cacheados (RT-safe; nada de lookup por string en el audio thread).
     pInGain   = apvts.getRawParameterValue ("inGain");
@@ -43,6 +44,14 @@ PluginProcessorBase::PluginProcessorBase (PrivateTag, juce::String pn,
     presetManager.onStateReplaced = onStateReplaced;
     abState.copyStateFn           = [this] { return copyPluginState(); };
     presetManager.copyStateFn     = [this] { return copyPluginState(); };
+
+    if (juce::MessageManager::getInstanceWithoutCreating() != nullptr)
+        startTimer (25);
+}
+
+PluginProcessorBase::~PluginProcessorBase()
+{
+    stopTimer();
 }
 
 // Inyecta los params de utilidad del sello — TODOS los plugins los heredan. IDs/rangos = ÓRBITA:
@@ -116,14 +125,10 @@ void PluginProcessorBase::processBlock (juce::AudioBuffer<float>& buffer, juce::
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // Program Change MIDI -> cargar preset de fábrica. Se difiere al message thread (RT-safe): NO tocamos
-    // el APVTS desde el audio thread. Acotamos al tamaño de la tabla del plugin.
+    // Read in place: constructing a MidiMessage can allocate for SysEx.
     for (const auto meta : midi)
-    {
-        const auto m = meta.getMessage();
-        if (m.isProgramChange())
-            requestFactoryPreset (m.getProgramChangeNumber());   // mismo path RT-safe que nota→preset (DRY)
-    }
+        if (meta.numBytes >= 2 && (meta.data[0] & 0xF0) == 0xC0)
+            requestFactoryPreset (static_cast<int> (meta.data[1] & 0x7F));
 
     const int numIn  = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
@@ -198,17 +203,15 @@ void PluginProcessorBase::processBlock (juce::AudioBuffer<float>& buffer, juce::
 
 void PluginProcessorBase::requestFactoryPreset (int index) noexcept
 {
-    if (index >= 0 && index < (int) presets::factoryPresets().size())
-    {
-        pendingProgram.store (index, std::memory_order_relaxed);
-        triggerAsyncUpdate();
-    }
+    if (index >= 0 && index < numFactoryPresets)
+        pendingProgram.store (index, std::memory_order_release);
 }
 
-void PluginProcessorBase::handleAsyncUpdate()
+void PluginProcessorBase::timerCallback()
 {
-    const int p = pendingProgram.exchange (-1, std::memory_order_relaxed);
-    if (p >= 0) presetManager.applyFactory (p);   // corre en el message thread (RT-safe)
+    const int p = pendingProgram.exchange (-1, std::memory_order_acq_rel);
+    if (p >= 0)
+        presetManager.applyFactory (p);
 }
 
 void PluginProcessorBase::getStateInformation (juce::MemoryBlock& destData)

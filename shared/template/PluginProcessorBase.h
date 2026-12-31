@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -14,7 +15,7 @@
 //   · bypass pass-through,
 //   · gain in/out (rampeados, anti-zipper) + IN PHASE / mono-safe (bass-mono) inyectados al layout
 //     por el chasis -> TODOS los plugins del catálogo los tienen sin declararlos,
-//   · intercepción de Program Change por MIDI -> preset de fábrica (AsyncUpdater, RT-safe),
+//   · MIDI Program Change requests polled on the message thread,
 //   · getStateInformation/setStateInformation (APVTS XML + stateVersion),
 //   · atomics uiOutPeak/uiClip (lock-free) para el meter / LED de clip del editor,
 //   · PresetManager + ABState ya cableados,
@@ -26,7 +27,7 @@
 namespace ovni
 {
 class PluginProcessorBase : public juce::AudioProcessor,
-                            private juce::AsyncUpdater
+                            private juce::Timer
 {
 public:
     // `pluginName`  -> getName() + carpeta de User presets (OVNI <pluginName>).
@@ -36,7 +37,7 @@ public:
                          juce::AudioProcessorValueTreeState::ParameterLayout layout,
                          BusesProperties buses = stereoBuses());
 
-    ~PluginProcessorBase() override = default;
+    ~PluginProcessorBase() override;
 
     // APVTS público: lo usan el editor (attachments) y los presets, igual que en ÓRBITA.
     juce::AudioProcessorValueTreeState apvts;
@@ -111,8 +112,7 @@ protected:
     // tu motor ajuste su comportamiento — p.ej. MovementEngine apaga el ITD -> paneo puro, en fase.
     bool isMonoSafe() const noexcept { return pMonoSafe != nullptr && pMonoSafe->load() >= 0.5f; }
 
-    // Pedir un preset de fábrica por índice desde CUALQUIER hilo (RT-safe): difiere al message thread vía
-    // AsyncUpdater (igual que el Program-Change MIDI). Lo usa SUPERNOVA para nota→preset y wiring del choice RF8.
+    // Any thread may request a preset. Only the last valid request is applied.
     void requestFactoryPreset (int index) noexcept;
 
     static BusesProperties stereoBuses();
@@ -129,10 +129,11 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout withUtilityParams (
         juce::AudioProcessorValueTreeState::ParameterLayout layout);
 
-    void handleAsyncUpdate() override;   // Program Change diferido -> applyFactory (message thread)
+    void timerCallback() override;
 
     presets::PresetManager presetManager;
     presets::ABState       abState;
+    const int              numFactoryPresets;
     std::atomic<int>       pendingProgram { -1 };
 
     // Gain staging del sello (ÓRBITA): IN drive antes del DSP, OUT después; ambos rampeados por-bloque

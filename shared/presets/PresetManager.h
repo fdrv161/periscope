@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <functional>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "presets/PresetTypes.h"
@@ -10,7 +11,8 @@
 namespace ovni::presets
 {
 class PresetManager : public juce::ChangeBroadcaster,
-                      private juce::AudioProcessorValueTreeState::Listener
+                      private juce::AudioProcessorValueTreeState::Listener,
+                      private juce::Timer
 {
 public:
     struct Current { juce::String name; Category category = Category::Production; bool isUser = false; bool modified = false; };
@@ -43,6 +45,7 @@ public:
 
 private:
     void parameterChanged (const juce::String&, float) override;
+    void timerCallback() override;
     void resetToDefaults();
     void snapshot();                            // captura los valores normalizados del preset recién aplicado
     bool differsFromSnapshot() const;
@@ -50,6 +53,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     juce::String pluginName;                     // nombre para la carpeta de User presets
     juce::File   userDirOverride;                // si está seteado, sobreescribe la ruta de User (tests)
+    std::atomic<bool> modifiedDirty { false };
     Current cur;
     int   globalIndex = 0;                       // índice en la lista combinada (fábrica + user)
     juce::Array<juce::File>  users;
