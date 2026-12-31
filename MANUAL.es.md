@@ -2,7 +2,7 @@
 
 Otros idiomas: [English](MANUAL.md) · [Русский](MANUAL.ru.md). La versión principal es la inglesa; las traducciones se actualizan junto con ella.
 
-Periscope es TELESCOPE, el analizador de audio de OVNI Audio que además concluye, con voz y control por teclado. La pantalla del plugin sigue diciendo TELESCOPE, y este manual también lo llama así cuando describe el analizador. Este manual cubre cada lente, qué mide y cómo leerla, y cómo usar todo con el teclado y un lector de pantalla.
+Periscope le suma voz y control por teclado a TELESCOPE, el analizador de audio de OVNI Audio que también saca conclusiones a partir de las mediciones. La pantalla del plugin sigue diciendo TELESCOPE, y este manual también lo llama así cuando describe el analizador. Este manual cubre cada lente, qué mide y cómo leerla, y cómo usar todo con el teclado y un lector de pantalla.
 
 El motor de análisis, las lentes y las notas de medición vienen del [TELESCOPE original de OVNI Audio](https://ovniaudio.com/telescope), versión 0.2.0, que el autor publicó como open source bajo AGPLv3. La capa de teclado y lector de pantalla se agregó en [este fork](https://github.com/fdrv161/periscope/tree/accessible). Donde este manual explica qué mide una lente, sigue el manual del autor, resumido. El original completo, con cada fórmula y resultado de test, está en [`plugins/telescope/docs/manual/README.es.md`](plugins/telescope/docs/manual/README.es.md).
 
@@ -39,7 +39,7 @@ El motor de análisis, las lentes y las notas de medición vienen del [TELESCOPE
 
 Trece **lentes** sobre un solo motor de análisis, más un motor de reglas (Veredicto) que convierte lo medido en frases. Cada frase lleva el número que la sostiene.
 
-- **No toca tu audio.** TELESCOPE lee los canales izquierdo y derecho, los analiza en su propio hilo y no escribe nada de vuelta. Latencia cero, sin cola, salida bit-exacta. El autor lo verifica con tests automáticos. Esto vale mientras los parámetros de host In, Out e In Phase estén en su valor por defecto: no están en la ventana del plugin, pero la lista de parámetros y la automatización de tu DAW los muestran, así que no los toques.
+- **No toca tu audio.** TELESCOPE lee los canales izquierdo y derecho, los analiza en su propio hilo y no escribe nada de vuelta. Latencia cero, sin cola, salida bit-exacta. El autor lo verifica con tests automáticos. Periscope sólo escucha: aunque tu DAW muestre los parámetros In, Out e In Phase, nunca afectan el audio.
 - **El audio nunca espera por una medición.** El análisis corre en un hilo aparte.
 - **Entrada estéreo o mono.** Una entrada mono se mide como izquierdo y derecho idénticos (correlación +1, ancho 0). Ni surround ni Ambisonics.
 - **No localiza fuentes.** Campo y las vistas polares muestran energía por dirección de paneo, no dónde estaba un sonido en una sala.
@@ -50,13 +50,13 @@ Trece **lentes** sobre un solo motor de análisis, más un motor de reglas (Vere
 La interfaz original está toda dibujada, así que los lectores de pantalla no encontraban nada en ella. Esta versión pone controles reales, que pueden recibir el foco, encima de la interfaz dibujada:
 
 - una **lista de lentes**, un **panel de lecturas** y un **panel del plugin**, y se pasa de uno a otro con Tab;
-- cada número de cada lente como filas de texto ("Integrado, -14.2 LUFS");
-- cada ajuste se puede cambiar desde el teclado;
+- lecturas de texto y control por teclado en las 13 lentes ("Integrado, -14.2 LUFS");
+- lecturas y descripciones para las vistas gráficas, en vez de recorrer punto por punto las líneas del fondo de Cascada o la forma del gráfico de Scope;
 - mensajes hablados cuando termina un análisis en segundo plano;
 - voz en siete idiomas: inglés, español, portugués, francés, alemán, italiano y ruso;
 - ruso también en pantalla.
 
-Para quien ve la pantalla no cambia nada: el mouse funciona exactamente igual, y un clic no mueve el foco del teclado al plugin, así que los atajos de tu DAW siguen funcionando.
+Periscope conserva la disposición original y los controles del mouse, con los botones FREEZE y RESET en Espectro. Un clic no mueve el foco del teclado al plugin, así que los atajos de tu DAW siguen funcionando.
 
 Probado con NVDA en REAPER en Windows. Otros lectores de pantalla que usan UI Automation (Narrador, JAWS) también deberían funcionar.
 
@@ -81,7 +81,7 @@ La versión no tiene firma de código. Eso no afecta a un VST3 que carga una DAW
 
 ### macOS (experimental)
 
-VST3 y AU, universal (Apple Silicon e Intel), macOS 11 o posterior. Compila y pasa pluginval, pero **la voz sólo se probó con NVDA en Windows**. JUCE expone los mismos controles a VoiceOver y los avisos usan el mecanismo propio de VoiceOver, así que puede funcionar bien, a medias o nada. Si lo probás, por favor [contá cómo te fue](https://github.com/fdrv161/periscope/issues).
+VST3 y AU, universal (Apple Silicon e Intel), macOS 11 o posterior. La integración continua (CI) valida el VST3 con pluginval. El AU se compila y se firma ad hoc, pero no se verifica por separado con pluginval. **La voz sólo se probó con NVDA en Windows**. JUCE expone los mismos controles a VoiceOver y los avisos usan el mecanismo propio de VoiceOver, así que puede funcionar bien, a medias o nada. Si lo probás, por favor [contá cómo te fue](https://github.com/fdrv161/periscope/issues).
 
 1. Descargá [`Periscope-macos.zip`](https://github.com/fdrv161/periscope/releases/latest/download/Periscope-macos.zip) y abrilo.
 2. Copiá `Periscope.vst3` a `~/Library/Audio/Plug-Ins/VST3` y `Periscope.component` a `~/Library/Audio/Plug-Ins/Components`.
@@ -93,7 +93,7 @@ VST3 y AU, universal (Apple Silicon e Intel), macOS 11 o posterior. Compila y pa
 
 4. Volvé a escanear los plugins en tu DAW. Logic puede necesitar un reinicio para listar el AU.
 
-En macOS las teclas son las mismas que abajo, con Opción en lugar de Alt.
+En macOS, usá Opción en lugar de Alt. Para copiar, usá Cmd+C y Cmd+Mayús+C.
 
 ---
 
@@ -124,21 +124,23 @@ Para el teclado son tres paneles, en este orden de Tab:
 
 Tab avanza y Mayús+Tab retrocede. Después del último panel, Tab vuelve al primero.
 
-Sólo se calculan los módulos que necesita la lente abierta, así que las lentes que no estás mirando no cuestan nada. Las excepciones son el loudness y el estéreo ligero de banda ancha (correlación, anchura, balance, pérdida en mono e historial de 10 segundos), que corren siempre en segundo plano para que no haya huecos y Dinámica y Scope muestren datos al instante.
+Las mediciones de Loudness y el análisis estéreo básico de banda ancha (incluida la Imagen de 10 segundos de Scope) siguen activos en segundo plano. Balance tonal empieza de nuevo su promedio espectral cuando volvés a esa lente. Veredicto usa los módulos de referencia y CQT, además de las mediciones de Loudness que siempre están activas; no mantiene activos los módulos principales de Espectro ni de Correlación por banda.
 
 ---
 
 ## Referencia de teclas
 
+**F2** lee un resumen rápido de la lente activa sin mover el cursor. Funciona en las 13 lentes. **F3** congela o descongela Espectro. Las dos teclas funcionan desde los tres paneles, incluso en modo edición. Fuera de Espectro, F3 dice «Solo se puede congelar en Spectrum».
+
 ### Lista de lentes
 
 - **Arriba / abajo**: elegir una lente (se abre en el acto).
-- **Una letra**: saltar a la siguiente lente cuyo nombre empieza con esa letra.
+- **Inicio / Fin**: primera o última lente. **Re Pág / Av Pág**: avanzar o retroceder 10 filas.
+- **Una letra**: saltar a la siguiente lente cuyo nombre empieza con esa letra. Con **Mayús**, buscá hacia atrás.
+- **F5**: volver a leer la lente actual. Los atajos para copiar que aparecen más abajo también funcionan acá.
 - **Intro**: ir a las lecturas de la lente.
 - **Tab / Mayús+Tab**: panel siguiente o anterior.
 - **F1**: ayuda hablada.
-- **F2**: escuchar un resumen rápido de la lente activa sin mover el cursor (funciona en las 13 lentes).
-- **F3**: congelar o descongelar el cuadro en Espectro sin pausar el análisis en segundo plano (también en la fila Congelar y en el botón FREEZE del gráfico).
 
 ### Lecturas
 
@@ -149,16 +151,16 @@ Moverse:
 - **Inicio / Fin**: primera o última fila del grupo.
 - **Ctrl+Inicio / Ctrl+Fin**: primera o última fila de toda la grilla.
 - **Re Pág / Av Pág**: 10 filas hacia arriba o hacia abajo.
-- **Una letra o un dígito**: siguiente fila que empieza con él. Con **Mayús**: la anterior.
+- **Una letra o un dígito**: siguiente fila del grupo actual que empieza con esa letra o ese dígito. Con **Mayús**: la anterior. Si la fila no tiene una lectura de Q para EQ, **Q** busca por inicial. El atajo de Q también funciona con la misma tecla física en la distribución rusa.
 - **F5**: volver a leer la fila con un valor nuevo. Las lecturas son en vivo, así que así seguís un número que cambia.
 
 Cambiar valores:
 
-- **Más / menos** (teclado principal o numérico; `=` también cuenta como más): un paso.
+- **Más / menos** (teclado principal o numérico; `=` también cuenta como más y `_` como menos): un paso.
 - **Alt+arriba / Alt+abajo**: un paso.
 - **Alt+Re Pág / Alt+Av Pág**: un paso grande.
 - **Alt+Inicio / Alt+Fin**: mínimo o máximo.
-- **Intro en un ajuste**: modo edición. Ahí **arriba / abajo** cambian el valor, **Re Pág / Av Pág** dan un paso grande, e **Intro** o **Escape** salen del modo edición.
+- **Intro en un ajuste**: modo edición. **Arriba** o **derecha** suben un paso; **abajo** o **izquierda** bajan un paso. **Re Pág / Av Pág** dan un paso grande, **Inicio / Fin** saltan al mínimo o al máximo, y **F5** lee sólo el valor. **Intro** o **Escape** terminan la edición; **Tab / Mayús+Tab** terminan la edición y cambian de panel.
 - **Intro en una acción** (Reiniciar, Cargar, etcétera): ejecutarla.
 - **Intro en una lectura común**: volver a leerla.
 
@@ -168,16 +170,14 @@ Otras teclas:
 
 - **Escape**: volver a la lista de lentes (o salir del modo edición).
 - **F1**: ayuda hablada. En una fila con ayuda propia (los ajustes de Espectro, por ejemplo) explica esa fila; en el resto da la ayuda del panel.
-- **F2**: escuchar un resumen rápido de la lente activa sin mover el cursor (incluso en modo edición).
-- **F3**: congelar o descongelar Espectro (también desde la fila Congelar o el botón FREEZE del gráfico).
 - **Tab / Mayús+Tab**: panel siguiente o anterior.
-- **Ctrl+C**: copia la fila actual como texto, tal como se dice. **Ctrl+Mayús+C**: copia el grupo entero, su nombre y después una fila por línea, por ejemplo todas las lecturas de Espectro. Pegalas en notas o en un mensaje.
+- **Ctrl+C** (**Cmd+C** en macOS): copia la fila actual como texto, tal como se dice. **Ctrl+Mayús+C** (**Cmd+Mayús+C**): copia el grupo entero, su nombre y después una fila por línea, por ejemplo todas las lecturas de Espectro. Pegalas en notas o en un mensaje.
 
 ### Teclas que van a tu DAW
 
 - **Espacio**: iniciar y detener el transporte.
 - **Atajos con Ctrl y Alt** que el plugin no usa (Ctrl+S, Alt+F4, etcétera).
-- **Teclas de función** salvo F1 y F5.
+- **Teclas de función** salvo F1, F2, F3 y F5.
 
 Las demás teclas simples se las queda el plugin mientras tiene el foco, así que una flecha o Supr nunca disparan una acción de la DAW por accidente.
 
@@ -195,10 +195,10 @@ Todo lo demás se dice como respuesta a tus teclas.
 
 ## El panel del plugin
 
-Las filas del tercer panel, en orden:
+Presioná **Escape** para volver a la lista de lentes. Las filas del tercer panel, en orden:
 
 - **Bypass**: Intro o más y menos lo activan y desactivan. TELESCOPE deja pasar el audio sin cambios en los dos casos.
-- **Preset**: el nombre del preset actual, con "modificado" si cambiaste algo. **Más y menos** eligen el preset siguiente o el anterior, los de fábrica y los tuyos en una sola lista, dando la vuelta. **Intro** abre el menú de presets; las flechas e Intro eligen, y después el foco vuelve a esta fila. En el menú, Production tiene los cuatro presets de fábrica (la lente Loudness sin objetivo, Spotify, Apple o YouTube), Sound design está vacío en este plugin, y User muestra tus presets cuando guardaste alguno.
+- **Preset**: el nombre del preset actual, con "modificado" si cambiaste algo. **Más y menos** eligen el preset siguiente o el anterior, los de fábrica y los tuyos en una sola lista, dando la vuelta. **Intro** abre el menú de presets; las flechas e Intro eligen, y después el foco vuelve a esta fila. En el menú, Producción tiene los cuatro presets de fábrica (la lente Loudness sin objetivo, Spotify, Apple o YouTube), Diseño sonoro está vacío en este plugin, y Usuario muestra tus presets cuando guardaste alguno.
 - **Guardar preset**: **Intro** abre un diálogo con un campo de nombre. Escribí un nombre y presioná Intro, o Escape para cancelar. Los caracteres que un nombre de archivo no puede tener (\ / : * ? " < > |) se quitan del nombre, y un preset con el mismo nombre se reemplaza sin preguntar. Un preset guarda todo el estado, incluidos el idioma, la ruta de la referencia y los ajustes de las lentes. Tus presets son archivos en `%APPDATA%\Application Support\OVNI TELESCOPE\User Presets`, carpeta compartida con el TELESCOPE original.
 - **Ranura A B**: cuál de las dos ranuras de comparación está activa. Más elige B, menos elige A, Intro cambia.
 - **Copiar esta ranura en la otra**: Intro copia la ranura activa sobre la otra.
@@ -236,11 +236,12 @@ Cada lente de abajo tiene dos partes: qué mide y cómo leerla (del manual del a
 ### Con el teclado
 
 - **Lecturas**: Integrado, Short-term, Momentary, Loudness range, Máx true peak (general, después izquierdo y derecho), Máx short-term, Máx momentary, Historia, Objetivo (la plataforma y qué tan lejos estás de ella). Un valor que todavía se llena va seguido de "parcial". Cuando el análisis tuvo que saltear audio porque la computadora no daba abasto, la pantalla muestra una línea ámbar "análisis atrasado": TELESCOPE lo dice una vez cuando aparece, e Integrado va seguido de "el análisis se retrasó" hasta el próximo reinicio.
+- Con una referencia cargada, **Integrado**, **Loudness range** y **Máx true peak** también dicen la diferencia respecto a la referencia.
 - **Historia** cuenta los tres minutos de historia del short-term que hay en pantalla como el ojo lee el gráfico: tramos estables con su duración y su nivel, del más viejo al más nuevo, y después el momento más fuerte y el más suave. Por ejemplo: "últimos 3 minutos, 40 segundos en torno a -14 LUFS, luego 1 minuto 20 segundos en torno a -9 LUFS, luego 1 minuto en torno a -11 LUFS, hasta ahora, lo más fuerte -8.7 LUFS, hace 1 minuto 30 segundos". Muestra dónde el estribillo suena más fuerte que la estrofa, o dónde saltó el loudness. Como máximo cinco tramos: cuando hay más escalones, los chicos se juntan, como el ojo ve menos escalones de lejos.
 - **Acciones**:
   - **Objetivo de plataforma**: más y menos recorren: sin objetivo, Spotify, Apple Music, YouTube, Amazon Music, Tidal y Deezer. También es el parámetro de host "Target", así que se puede automatizar.
   - **Pausa**: Intro pausa o reanuda la medición.
-  - **Reiniciar**: Intro borra todo y empieza de nuevo.
+  - **Reiniciar**: Intro hace un reinicio global: borra las mediciones compartidas, incluidos los datos de Loudness, Dinámica, clips, historial de correlación y espectro, pero conserva la referencia cargada.
 
 ---
 
@@ -265,11 +266,13 @@ La línea en pantalla es tu objetivo de PSR, 8 dB hasta que lo cambies (ver Acci
 
 ### Con el teclado
 
-- **Lecturas**: PLR, PSR (con "bajo" por debajo de 4 dB, y "bajo el objetivo" por debajo de tu objetivo de PSR, donde la barra se pone ámbar), Tiempo bajo el objetivo de PSR (la parte del tiempo analizado, hasta los últimos 10 minutos, con el PSR por debajo del objetivo, por ejemplo "35 por ciento del tiempo por debajo de 8 dB, en 2 minutos 10 segundos"; los segundos en silencio no cuentan), Factor de cresta (pico de muestra sobre RMS desde el reinicio, por canal, el mayor de los dos, con el RMS contado según AES17, así un seno da 0 dB, como en dpMeter y la mayoría de los medidores), Short-term, Short-term más frecuente (el pico del histograma y cuánto tiempo se mantuvo), La mayor parte del tiempo (dónde está el 80 por ciento central de las lecturas short-term, el ancho del histograma, por ejemplo "de -12 a -8 LUFS"), Clips (cantidad por encima del umbral), Clips en los últimos 10 minutos (y hace cuánto fue el último).
+- **Lecturas**: PLR, PSR (con la diferencia numérica por encima o por debajo de tu objetivo; la barra se pone ámbar por debajo del objetivo y, si el PSR baja de 4 dB, se añade el aviso «bajo»), Tiempo bajo el objetivo de PSR (la parte del tiempo analizado, hasta los últimos 10 minutos, con el PSR por debajo del objetivo, por ejemplo "35 por ciento del tiempo por debajo de 8 dB, en 2 minutos 10 segundos"; los segundos en silencio no cuentan), Factor de cresta (pico de muestra sobre RMS desde el reinicio, por canal, el mayor de los dos, con el RMS contado según AES17, así un seno da 0 dB, como en dpMeter y la mayoría de los medidores), Short-term, Short-term más frecuente (el pico del histograma y cuánto tiempo se mantuvo), La mayor parte del tiempo (dónde está el 80 por ciento central de las lecturas short-term, el ancho del histograma, por ejemplo "de -12 a -8 LUFS"), Clips (cantidad por encima del umbral), Clips en los últimos 10 minutos (y hace cuánto fue el último).
+- Con una referencia cargada, **PLR**, **PSR** y **Factor de cresta** también dicen la diferencia respecto a la referencia.
 - **Acciones**:
   - **Umbral de clip**: más y menos lo mueven 0.1 dB, un paso grande es 0.5 dB.
   - **Objetivo de PSR**: más y menos lo mueven 0.5 dB, un paso grande es 1 dB, de 3 a 20 dB. Se guarda en el proyecto. Como guía: unos 12 a 14 dB para una mezcla, 7 a 8 para un máster fuerte que todavía respira, 5 a 6 para música de baile.
-  - **Pausa** y **Reiniciar**: Intro.
+  - **Pausa**: Intro pausa o reanuda la medición.
+  - **Reiniciar**: Intro hace el mismo reinicio global que en Loudness. Borra las mediciones compartidas, pero conserva la referencia.
 
 ---
 
@@ -302,37 +305,43 @@ Pendiente y Suavizado existen para ayudar al ojo: Pendiente hace que una mezcla 
 
 - **Lecturas**:
   - **Sonda**: un cursor de frecuencia que se mueve por notas. Más y menos la mueven un semitono, un paso grande es una octava, y el rango va de unos 20 Hz a 20 kHz. Lee la frecuencia, el nombre de la nota, el nivel de los canales izquierdo y derecho (con la retención si Peak hold está activo) y a qué distancia está de la línea, por ejemplo "3 dB por encima de la línea". Los niveles son los del gráfico, con la Pendiente. Con el suavizado activo, el nivel es la altura de la curva suavizada, tal como está dibujada, y la retención es el pico sin suavizar: ése es el número que muestra el recuadro del mouse (el recuadro siempre muestra el nivel sin suavizar). Con el suavizado en Off, la sonda y el recuadro coinciden. La cruz en pantalla sigue a la sonda, así que alguien que ve la pantalla puede ver dónde estás. En el modo de barras también dice la barra debajo, por ejemplo "barra -27 dB", como la lectura del mouse.
-  - **Pendiente de la señal**: cómo se inclina la curva en el gráfico de 50 Hz a 10 kHz, por ejemplo "cae 1.5 dB por octava, más oscuro que la línea", "sube 0.3 dB por octava, más brillante que la línea" o "plana, sigue la línea". La Pendiente deja plana una mezcla equilibrada, así que esto es cuánto más oscura o más brillante es la mezcla de lo que espera la Pendiente. Como para el ojo, un pico o una muesca estrecha, por ejemplo un solo tono fuerte, no la cambia. Con Pendiente en 0 es la inclinación propia de la señal: el ruido rosa cae 3 dB por octava, una mezcla típica unos 4,5.
-  - **Forma respecto a la línea**: el primer vistazo a la imagen. Primero la altura de la línea, después los tramos de la curva que sobresalen por encima o por debajo de ella (más abajo, qué cuenta como sobresalir), de graves a agudos, con su distancia media, por ejemplo "línea en -42 dB; de 35 a 80 Hz +5 dB, de 85 a 400 Hz -4 dB, de 450 Hz a 2 kHz +3 dB, por encima de 12 kHz -8 dB". Un rango que no se menciona sigue la línea. Siempre mira una vista amplia de 1/3 de octava, sea cual sea el Suavizado, así el panorama no cambia mientras te acercás a los detalles.
+  - **Pendiente de la señal**: cómo se inclina la curva en el gráfico de 50 Hz a 10 kHz, por ejemplo "cae 1.5 dB por octava, más oscuro que la línea", "sube 0.3 dB por octava, más brillante que la línea" o "pendiente general plana". La Pendiente deja plana una mezcla equilibrada, así que esto es cuánto más oscura o más brillante es la mezcla de lo que espera la Pendiente. Como para el ojo, un pico o una muesca estrecha, por ejemplo un solo tono fuerte, no la cambia. Con Pendiente en 0 es la inclinación propia de la señal: el ruido rosa cae 3 dB por octava, una mezcla típica unos 4,5.
+  - **Forma respecto a la línea**: el primer vistazo a la imagen. Primero la altura de la línea, después los tramos de la curva que sobresalen por encima o por debajo de ella (más abajo, qué cuenta como sobresalir), de graves a agudos, con su distancia media, por ejemplo "línea en -42 dB; de 35 a 80 Hz +5 dB, de 85 a 400 Hz -4 dB, de 450 Hz a 2 kHz +3 dB, por encima de 12 kHz -8 dB". Enumera hasta seis de los tramos más marcados. Si ninguno llega al umbral, dice «sin desviaciones amplias de X dB o más». Siempre mira una vista amplia de 1/3 de octava, sea cual sea el Suavizado, así el panorama no cambia mientras te acercás a los detalles.
   - **Enmascaramiento**: con Enmascaramiento activado en los ajustes, los rangos enmascarados y los que están bajo el umbral de audición, de grave a agudo, por ejemplo "enmascarado: de 870 Hz a 1.3 kHz; bajo el umbral de audición: por encima de 18 kHz", o "nada enmascarado". Con Off, la fila dice "Off". La sonda, los picos y los valles agregan "enmascarado" o "bajo el umbral de audición" cuando su frecuencia lo está.
   - **Picos y valles** (hasta 10 de cada uno): lugares donde la curva sobresale de las frecuencias vecinas, primero los más marcados. Cuánto sobresale una joroba se mide como lo ve el ojo: por encima del más alto de los dos valles que tiene al lado (para un hueco, por debajo de la más baja de las dos crestas). El Suavizado fija su tamaño:
     - Con el suavizado en Off, los picos son resonancias estrechas y notas fuertes: frecuencia, nota con cents, cuántos dB sobresale y su nivel en el gráfico.
-    - Con el suavizado activo, son jorobas y huecos: frecuencia, dónde empieza y dónde termina (por ejemplo "de 290 a 400 Hz", práctico para una banda de EQ) y cuántos dB sobresale.
+    - Con el suavizado activo, son jorobas y huecos: frecuencia, dónde empieza y dónde termina (por ejemplo "de 290 a 400 Hz", práctico para una banda de EQ), cuántos dB sobresale respecto a las frecuencias vecinas y a qué distancia queda por encima o por debajo de la línea (o «sobre la línea» si coincide). Un pico local puede quedar por debajo de la línea.
 
-    La lista guarda los 10 más marcados de cada tipo; la fila Suavizado dice cuántos hay en total. Sin suavizado hay decenas de puntas y la lista se queda con las más altas, como las elige el ojo; con 1/6 de octava hay pocas jorobas y casi siempre entran todas. Si nada sobresale, la fila dice "ninguno". Los valles sólo se listan con el suavizado activo. **Intro** en un pico o un valle lleva la sonda ahí y el cursor a la fila de la sonda, así podés recorrer los alrededores por semitonos. **Q** en un pico o un valle dice el Q de una campana de ecualizador del mismo ancho, por ejemplo "440 Hz, Q 5.3": primero la frecuencia, porque la lista puede cambiar mientras suena la música. Se cuenta de la forma habitual, por el ancho a la mitad de la altura en dB (fórmulas RBJ, Equalizer APO y la mayoría de los ecualizadores: una octava es Q 1.41); FabFilter Pro-Q da un número unas 1.4 veces mayor. El suavizado ensancha los picos estrechos, así que si después del Q se dice "limitado por el suavizado", apagá el suavizado o poné 1/24 para medir una resonancia estrecha. En los graves con un FFT chico la joroba es tan ancha como la ventana del FFT; entonces después del Q se dice "limitado por el tamaño de FFT", y un FFT más grande la mide. Mientras suena la música, la lista y la forma se quedan quietas un segundo, para que las filas leídas una tras otra coincidan.
+    La lista guarda los 10 más marcados de cada tipo; la fila Suavizado dice cuántos hay en total. Sin suavizado hay decenas de puntas y la lista se queda con las más altas, como las elige el ojo; con 1/6 de octava hay pocas jorobas y casi siempre entran todas. Si nada sobresale, la fila dice «ninguno sobresale X dB o más». Los valles sólo se listan con el suavizado activo. **Intro** en un pico o un valle lleva la sonda ahí y el cursor a la fila de la sonda, así podés recorrer los alrededores por semitonos. **Q** en un pico o un valle dice el Q de una campana de ecualizador del mismo ancho, por ejemplo "440 Hz, Q 5.3": primero la frecuencia, porque la lista puede cambiar mientras suena la música. Se cuenta de la forma habitual, por el ancho a la mitad de la altura en dB (fórmulas RBJ, Equalizer APO y la mayoría de los ecualizadores: una octava es Q 1,41); FabFilter Pro-Q da un número unas 1,4 veces mayor. El suavizado ensancha los picos estrechos, así que si después del Q se dice "limitado por el suavizado", apagá el suavizado o poné 1/24 para medir una resonancia estrecha. En los graves con un FFT chico la joroba es tan ancha como la ventana del FFT; entonces después del Q se dice "limitado por el tamaño de FFT", y un FFT más grande la mide. El Q se redondea a dos decimales si es menor que 1, a uno desde 1 hasta menos de 10, y a un entero a partir de 10 («Q 12»). En el límite de resolución dice «Q … o más». Mientras suena la música, la lista y la forma se quedan quietas un segundo, para que las filas leídas una tras otra coincidan.
 - **Bandas de tercio de octava**: las 30 bandas estándar de 25 Hz a 20 kHz, con el nivel de cada una. Una banda que no contiene ningún bin de FFT con este tamaño (40 Hz a 48 kHz con FFT 4096, varias bandas graves con FFT 1024) dice "no medible con este tamaño de FFT", como lo marcan las barras. Una banda lee la potencia de lo que hay en ella, igual con cualquier ventana: un seno de amplitud 0,5 dentro de la banda de 1 kHz lee -6 dB ahí, como en la curva. Una banda más angosta que unos tres bins de FFT agrega "limitado por el tamaño de FFT": el ruido se lee bien, pero un tono solo se sale de los bordes de la banda y lee menos; para los graves usá un FFT más grande.
 - **Ajustes**: los botones debajo del gráfico, primero los que más importan para escuchar:
   - **Ponderación**: Pendiente, A, B, C, D, K, ITU-R 468, ISO 226, curva X inversa, curva N inversa. Después del valor se dice la nueva pendiente de la señal.
   - **Enmascaramiento**: On u Off.
   - **Pendiente**: de 0 a 4,5 dB por octava. Después del valor se dice la nueva pendiente de la señal, así escuchás el efecto enseguida. Se usa solo cuando Ponderación está en Pendiente; si no, la fila lo dice, y cambiarla vuelve a la pendiente.
   - **Suavizado**: Off, 1/24, 1/12, 1/6 o 1/3 de octava. Con 1/3 de octava queda sólo el equilibrio general, la vista habitual para comparar mezclas. Después del valor se dice cuántos picos y valles sobresalen con ese suavizado, por ejemplo "1/6 de octava, picos: 7, valles: 5": escuchás qué tan cargada está la imagen.
-  - **Promedio**: Off, un promedio móvil (se dice su tiempo) o Infinito.
+  - **Promedio**: Off, un promedio móvil (se dice su duración) o Infinito. Sólo Infinito omite el silencio, así que pausar o detener la DAW no diluye el promedio.
   - **Peak hold**: Off, 12 dB por segundo, 30 dB por segundo, Infinito.
   - **Rango**: 60, 90 o 120 dB, hasta dónde baja el gráfico por debajo de 0 dB. También fija qué cuenta como sobresalir, ver más abajo.
   - **Tamaño de FFT** (de 1024 a 32768 puntos), **Ventana** (Hann, Blackman-Harris, Kaiser), **Solape**, **Canal** (izquierdo, derecho, Mid, Side, izquierdo y derecho), **Visualización** (Curva FFT, Barras de tercio de octava, Barras Bark).
+  - **Congelar**: Intro o F3 alternan el estado; más congela y menos descongela. El botón FREEZE hace lo mismo. Fija el cuadro de Espectro sin detener el análisis en segundo plano. Si todavía no llegó el primer cuadro, F3 dice «Todavía no hay datos del espectro». Al cambiar de lente se pierde el cuadro congelado.
+    - Desactivar Enmascaramiento o cambiar Pendiente, Ponderación, Rango, Visualización o Suavizado mantiene el cuadro congelado.
+    - Activar Enmascaramiento o cambiar Tamaño de FFT, Ventana, Solape, Canal, Promedio o Peak hold descongela el cuadro y dice una vez «Espectro descongelado».
+  - **Reiniciar**: Intro o el botón RESET borran el promedio, la retención de picos y el historial del espectrograma vinculado. Si el cuadro está congelado, lo descongela sin un aviso aparte y dice «Espectro reiniciado». Es un reinicio local: no borra los datos de Loudness, Dinámica ni Veredicto.
 - **F1** en la sonda, la pendiente de la señal, la forma, un pico o valle, o cualquier ajuste lo explica en una o dos frases.
+
+**Resumen rápido (F2).** Si el cuadro está congelado, empieza con «Congelado.». Después lee la pendiente general y hasta dos desviaciones amplias: el tramo más marcado por encima de la línea y el más marcado por debajo, en orden de graves a agudos. Luego lee el pico más destacado, cuánto sobresale y a qué distancia está de la línea. Si no hay desviaciones amplias, puede leer hasta dos picos en su lugar.
 
 **Qué cuenta como sobresalir.** Un analizador no tiene umbral: el ojo nota una joroba cuando tiene cierta altura en pantalla. El gráfico ocupa siempre los mismos píxeles, así que esa altura depende del Rango. TELESCOPE cuenta un tramo, un pico o un valle cuando sobresale una veinteava parte del Rango: 3 dB con 60 dB, 4,5 dB con 90, 6 dB con 120. Es igual con cualquier suavizado, así que sólo el suavizado decide cuánto detalle hay, como en pantalla. Para escuchar jorobas más chicas, elegí un Rango más chico, igual que haría alguien que ve la pantalla para verlas.
 
 Una forma de usarla mientras mezclás:
 
-1. Para una canción entera, poné Promedio en Infinito y presioná Reiniciar (en la lente Loudness o Dinámica) al empezar.
-2. Leé Pendiente de la señal y Forma: ¿la mezcla es más brillante o más oscura que la línea, y qué rangos sobresalen o se hunden?
+1. Para medir una canción entera, abrí Ajustes en Espectro, poné Promedio en Infinito y presioná Intro en la fila Reiniciar de esa lente antes de reproducir.
+2. Leé Pendiente de la señal y Forma respecto a la línea: ¿la mezcla es más brillante o más oscura que la línea, y qué rangos sobresalen o se hunden?
 3. Suavizado en 1/6 de octava: los picos y valles son las jorobas y los huecos dentro de esos rangos, con sus bordes.
 4. Suavizado en Off: los picos son resonancias estrechas y notas fuertes. Una resonancia aparece en el nivel y en el Peak hold; un pico que sólo está en la retención fue un golpe corto.
-5. Intro en un pico, y después más y menos alrededor para escuchar su ancho. Cuando necesites todos los números del mismo momento, usá Pausa en la lente Loudness o Dinámica: detiene todas las lentes, Espectro incluida.
+5. Intro en un pico, y después más y menos alrededor para escuchar su ancho. Presioná F3 para congelar un cuadro mientras lo revisás.
 
-Los ajustes de FFT se comparten con Espectrograma, Cascada y las demás lentes espectrales: es un solo ajuste, no una copia.
+Los ajustes de FFT se comparten con Espectrograma, Cascada y las demás lentes espectrales: cada ajuste es el mismo en todas, no una copia. Si cambiás a una lente que no usa el motor de espectro, se borran los datos de espectro acumulados.
 
 ---
 
@@ -353,7 +362,7 @@ En pantalla, el mouse sobre la imagen muestra un punto: hace cuánto, la frecuen
 - **Lecturas**:
   - **Sonda**: la frecuencia. Más y menos la mueven un semitono, Alt con Re Pág o Av Pág una octava. Por ejemplo "1.05 kHz, -34 dB, hace 2.5 segundos".
   - **Tiempo de la sonda**: hace cuánto mira. Más retrocede un cuarto de segundo, menos va hacia el ahora, Alt con Re Pág o Av Pág una marca de la escala de tiempo (2, 5 o 10 segundos, como en pantalla), Alt con Inicio el ahora, Alt con Fin el momento más antiguo en pantalla. También dice la frecuencia más fuerte en ese momento, el punto más brillante de la columna: "hace 2.5 segundos, 1.05 kHz, -34 dB, lo más fuerte en ese momento: 6.3 kHz, -20 dB".
-- **Ajustes**: Historia, Rango, Canal, Paleta (Ovni, Inferno, Viridis, Spectrum). Se comparten con Espectro, así que también los podés cambiar acá.
+- **Ajustes**: Historia, Rango, Canal, Paleta (Ovni, Inferno, Viridis, Spectrum). Rango y Canal se comparten con Espectro. Historia y Paleta no son ajustes de Espectro; Paleta sí se comparte con las otras vistas mencionadas arriba.
 
 La sonda da el punto más fuerte dentro de un cuarto de tono y un cuarto de segundo, así no se pierde un clic corto entre dos pasos. La cruz en pantalla sigue a la sonda, así que alguien que ve la pantalla ve dónde mira; su recuadro lee el único punto debajo de la cruz y puede marcar un poco menos.
 
@@ -431,7 +440,7 @@ Los nombres de las notas siguen el idioma del plugin (letras, do-re-mi o el sist
 
 ![Scope: goniómetro, medidor de correlación y osciloscopio](plugins/telescope/docs/manual/images/scope.png)
 
-**Qué mide.** Las formas clásicas de mirar el estéreo, sobre una ventana deslizante de 100, 300 o 1000 ms.
+**Qué mide.** Las formas clásicas de mirar el estéreo, sobre una ventana deslizante de 100, 300 o 1000 ms. El análisis estéreo se prepara en segundo plano, así que Scope muestra datos apenas lo abrís.
 
 - **Correlación**: +1 es mono, 0 son canales sin relación, -1 es fuera de fase.
 - **Ancho**: 0 es mono, 1 son dos fuentes independientes, por encima de 1 domina la señal lateral.
@@ -448,10 +457,9 @@ Los nombres de las notas siguen el idioma del plugin (letras, do-re-mi o el sist
 
 - **Lecturas** (Direcciones sólo en el modo Hemisferio, como el semicírculo que lee): Imagen, Historial de correlación (la aguja en todo el tiempo desde el reinicio, hasta 10 minutos, un valor por segundo, grabado con cualquier lente abierta: cuánto estuvo por debajo de cero, cuánto por debajo de 0.5 y su valor mínimo, por ejemplo "en 3 minutos 20 segundos: bajo cero 4 segundos, bajo 0.5 40 segundos, mínimo -0.21"), Correlación (con una palabra que dice lo que significa, como "casi mono" o "fuera de fase"), Ancho, Balance ("1.2 dB más fuerte a la derecha", o "centrado"), Pérdida mono, Energía fuera de fase (en por ciento), Medido sobre (el largo de la ventana), Direcciones: dónde está la energía de izquierda a derecha, como la muestra el semicírculo lleno, por ejemplo "centro: 10 por ciento a la derecha, repartido de 40 por ciento a la izquierda a 60 por ciento a la derecha, lo más fuerte en 80 por ciento a la derecha". La energía fuera de fase no está incluida: tiene su propia fila.
 - **Ajustes**: Modo (Lissajous, Polar, Hemisferio), Trigger del osciloscopio (On, Off), Ventana, Caída del hemisferio (12, 24 o 48 dB por segundo) y Escala del hemisferio (Relativa o Decibelios), estas dos sólo en el modo Hemisferio, como en pantalla.
+- Con una referencia cargada, **Correlación**, **Ancho** y **Pérdida mono** también dicen la diferencia respecto a la referencia. **Balance** no.
 
-La imagen en sí no se describe con texto: su significado son estos números.
-
-**Imagen** dice en palabras lo que muestran el goniómetro y la aguja de correlación, como los lee alguien que ve la pantalla: "casi mono" (una línea vertical), "estéreo normal" (una nube redonda), "muy ancho" (una nube aplastada), "fuera de fase" o "como una polaridad invertida" (una línea horizontal, la mezcla se anula en mono). Lo que importa es dónde se queda la aguja, no un momento: una bajada corta por debajo de cero por una reverb ancha no hace daño, quedarse por debajo de cero significa que partes de la mezcla desaparecen en mono. Por eso la palabra sale de los últimos 10 segundos, seguida de qué parte de ese tiempo la correlación estuvo por debajo de cero y de su valor mínimo. El bajo y el bombo deberían quedarse cerca del mono; revisalos en la lente Correlación por banda. En silencio dice "sin señal", y lo mismo dicen Correlación, Ancho, Balance, Pérdida mono y Energía fuera de fase. Con un solo canal dice "solo un canal, el izquierdo" o "el derecho"; con el otro canal entre 6 y 20 dB más bajo, después de la palabra se dice "cargado a la izquierda" o "a la derecha".
+El gráfico no se describe punto por punto. **Imagen** dice en palabras lo que muestran el goniómetro y la aguja de correlación, como los lee alguien que ve la pantalla: "casi mono" (una línea vertical), "estéreo normal" (una nube redonda), "muy ancho" (una nube aplastada), "fuera de fase" o "como una polaridad invertida" (una línea horizontal, la mezcla se anula en mono). Lo que importa es dónde se queda la aguja, no un momento: una bajada corta por debajo de cero por una reverb ancha no hace daño, quedarse por debajo de cero significa que partes de la mezcla desaparecen en mono. Por eso la palabra sale de los últimos 10 segundos, seguida de qué parte de ese tiempo la correlación estuvo por debajo de cero y de su valor mínimo. El bajo y el bombo deberían quedarse cerca del mono; revisalos en la lente Correlación por banda. En silencio dice "sin señal", y lo mismo dicen Correlación, Ancho, Balance, Pérdida mono y Energía fuera de fase. Con un solo canal dice "solo un canal, el izquierdo" o "solo un canal, el derecho"; con el otro canal entre 6 y 20 dB más bajo, después de la palabra se dice "cargado a la izquierda" o "cargado a la derecha".
 
 ---
 
@@ -517,7 +525,7 @@ Para números por banda de tercio de octava, usá Correlación por banda.
 
 **Compara inclinación, no nivel.** Las dos curvas se normalizan por su propio loudness integrado, así que el mismo ruido rosa a -14 y a -20 LUFS no muestra ninguna diferencia. Sin eso el gráfico respondería "cuál suena más fuerte", y eso ya te lo dice Loudness.
 
-**Por eso la diferencia suma cero.** Sumá 6 dB a todo lo que está por encima de 2 kHz y el loudness general también sube. La lente muestra entonces unos +1,7 dB arriba y -4,3 dB en los graves: sigue habiendo 6 dB entre las dos zonas, pero contados a igual loudness, que es como se compara una mezcla con una referencia.
+**La diferencia de sonoridad general se compensa.** Sumá 6 dB a todo lo que está por encima de 2 kHz y el loudness general también sube. La lente podría mostrar +1,7 dB arriba y -4,3 dB en los graves: sigue habiendo 6 dB entre las dos zonas, pero contados a igual loudness, que es como se compara una mezcla con una referencia.
 
 **Cómo leerla.** Una escala fija, así dos capturas de la misma mezcla siguen siendo comparables. La franja de ±3 dB en pantalla es una referencia, no un juicio. Una banda que sólo un lado puede medir nunca se muestra como "sin diferencia": la fila dice por qué no se puede comparar.
 
@@ -529,15 +537,16 @@ Para números por banda de tercio de octava, usá Correlación por banda.
   - **Estado**: qué está haciendo la lente, como lo dice la línea de estado en pantalla (midiendo, analizando la referencia, etcétera).
   - **Referencia**: el nombre del archivo de referencia, o "ninguno".
   - **Tramo de la referencia**: la parte de la referencia que se usa, o "archivo completo".
-  - **Forma respecto a la referencia**: el primer vistazo a la curva de diferencia, como la forma respecto a la línea de Espectro, con la referencia en lugar de la línea. Los tramos anchos donde tu mezcla está 3 dB o más por encima o por debajo de la referencia (la banda dibujada en pantalla), cada uno con su diferencia media, por ejemplo "de 85 a 180 Hz +4 dB, por encima de 11 kHz -6 dB"; o "todo dentro de 3 dB de la referencia". El loudness ya está igualado, así que el nivel general no aparece aquí. **Q** en esta fila dice el ajuste de EQ de cada tramo, por ejemplo "de 85 a 180 Hz: alrededor de 125 Hz, Q 1.4; por encima de 11 kHz: filtro shelf": el centro y el Q de una campana del mismo ancho (contado como en los picos de Espectro), o un filtro shelf para un tramo que llega al final de lo que miden los dos lados (con una referencia cortada en 16 kHz, ese final es 16 kHz). Una banda sola dice "o más": un tercio de octava es lo más estrecho que muestra esta vista. Los bordes están donde la diferencia cruza 3 dB, no a la mitad de su altura, así que tomá el Q como punto de partida; una campana suele ponerse un poco más ancha.
+  - **Forma respecto a la referencia**: el primer vistazo a la curva de diferencia, como la forma respecto a la línea de Espectro, con la referencia en lugar de la línea. Lee hasta seis de los tramos más marcados donde tu mezcla está 3 dB o más por encima o por debajo de la referencia, cada uno con su diferencia media, por ejemplo "de 85 a 180 Hz +4 dB, por encima de 11 kHz -6 dB"; o "todo dentro de 3 dB de la referencia". El loudness ya está igualado, así que el nivel general no aparece aquí. **Q** en esta fila sugiere un ajuste de EQ para cada tramo, por ejemplo "de 85 a 180 Hz: alrededor de 125 Hz, Q 1.4; por encima de 11 kHz: filtro shelf": el centro y el Q de una campana del mismo ancho (calculado y redondeado como en los picos de Espectro), o un filtro shelf para un tramo que llega al final de lo que miden los dos lados (con una referencia cortada en 16 kHz, ese final es 16 kHz). Una banda sola dice "o más": un tercio de octava es lo más estrecho que muestra esta vista. Los bordes están donde la diferencia cruza 3 dB, no a la mitad de su altura, así que tomá el Q como punto de partida; una campana suele ponerse un poco más ancha.
   - **Pendiente respecto a la referencia**: hacia dónde se inclina la diferencia de 50 Hz a 10 kHz, por ejemplo "más oscuro que la referencia, 0.8 dB por octava", o "misma pendiente que la referencia". Una pendiente dice que todo el balance se inclina hacia un lado; una forma sin pendiente señala regiones sueltas.
   - **Mayor diferencia 1 a 5**: las bandas donde tu programa más se aparta de la referencia, por ejemplo "125 Hz, 3.2 dB más fuerte que la referencia".
-- **Comparación con la referencia**: tu mezcla frente a la referencia, en las mismas unidades que las lentes Loudness y Dinámica. Tu mezcla cuenta desde el último reinicio; la referencia es el archivo entero o su tramo.
+- **Comparación con la referencia**: tu mezcla frente a la misma referencia que usa Veredicto, ya sea el archivo entero o el tramo elegido. Las lecturas acumuladas en vivo cuentan desde el último reinicio; el PSR y las mediciones estéreo en vivo usan ventanas deslizantes.
   - **Loudness**: cuánto bajar o subir la referencia para que las dos suenen igual de fuerte, y después el integrado de cada una. Por ejemplo: "la referencia suena 2.6 dB más fuerte, bajala 2.6 dB; tu mezcla -12.4 LUFS, referencia -9.8 LUFS". Mové el fader de la pista de referencia esa cantidad y compará de oído a la misma sonoridad.
   - **Loudness range**, **PLR** y **Máx true peak**: el tuyo y el de la referencia. Un PLR mucho menor que el de la referencia significa que tu mezcla está más comprimida.
+  - **PSR**, **Factor de cresta**, **Correlación**, **Ancho**, **Balance** y **Pérdida mono**: el valor de tu mezcla y el de la referencia.
 - **Bandas de tercio de octava**: cada una de las 30 bandas con el nivel del programa, el de la referencia y la diferencia. Antes de que suene tu mezcla, una banda dice "programa aún sin medir" y el nivel de la referencia, y las filas de forma y pendiente dicen "reproducí tu mezcla para medirla".
 - **Acciones**:
-  - **Reiniciar promedio**: vuelve a empezar el promedio del programa y conserva la referencia.
+  - **Reiniciar promedio**: hace un reinicio global. Borra las mediciones compartidas acumuladas, no sólo las de Balance tonal, pero conserva la referencia cargada.
   - **Cargar archivo de referencia**: abre un diálogo de archivo.
   - **Quitar referencia**.
   - **Inicio del tramo** y **Fin del tramo**: elegir la parte de la referencia contra la que comparar, sin mouse. Más y menos mueven un segundo, un paso grande son 10 segundos, Alt+Inicio y Alt+Fin van al principio o al final del archivo. Los nuevos límites se dicen mientras te movés; la referencia se analiza de nuevo cuando parás.
@@ -564,7 +573,7 @@ Doce lentes muestran. Ésta **dice**. La regla es que cada frase lleva el númer
 
 **Cómo se lee un hallazgo.** Primero el número, el término de mezcla entre paréntesis y al final dónde mirar, nunca qué hacer: "630 Hz cae 26.0 dB bajo su propia media entre 0:20 y 0:35. Revisá qué suena en esa banda ahí." La gravedad es problema, advertencia o nota; problema se reserva para lo que está roto de forma objetiva (ráfagas de clips, DC, bandas que se cancelan en mono).
 
-**Contra qué compara.** Con una referencia cargada en Balance tonal, contra la forma de la referencia. Sin ella, contra la tendencia espectral propia de tu material, una recta ajustada a través de tu mezcla. Lo segundo es deliberado, para que ninguna "curva de buena mezcla" escondida pase por medición, pero es tosco: una mezcla con una intención fuerte puede hacer saltar una regla sin que haya nada que arreglar. **Cargar una referencia siempre es mejor.**
+**Contra qué compara.** Con una referencia cargada en Balance tonal o Veredicto, contra la forma de la referencia. Sin ella, contra la tendencia espectral propia de tu material, una recta ajustada a través de tu mezcla. Lo segundo es deliberado, para que ninguna "curva de buena mezcla" escondida pase por medición, pero es tosco: una mezcla con una intención fuerte puede hacer saltar una regla sin que haya nada que arreglar. **Cargar una referencia siempre es mejor.**
 
 **Lo que no es.**
 
@@ -572,17 +581,20 @@ Doce lentes muestran. Ésta **dice**. La regla es que cada frase lleva el númer
 - Los chequeos de dispositivos son definiciones genéricas de clases de sistemas, no mediciones ni simulaciones de parlantes reales.
 - **"Sin hallazgos" no es "está terminado".** Cuando no salta nada, dice: "Nada fuera de rango en estas reglas. Miden; lo que no escuchan es tuyo."
 
-**En vivo o archivo.** En modo en vivo Veredicto usa los últimos 10 minutos desde el reinicio, una vez por segundo. La parte espectral sólo se mide mientras Veredicto o Balance tonal están abiertos, así que si abrís Veredicto a mitad de un tema, el informe empieza ahí. Para tiempos exactos sobre un tema entero, usá el modo **archivo**: el análisis de archivo es idéntico al en vivo.
+**En vivo o archivo.** En modo En vivo, Veredicto se actualiza una vez por segundo y usa hasta 10 minutos de historial desde el último reinicio. Si lo abrís a mitad de un tema, puede que ya estén disponibles las mediciones compartidas de Loudness y el historial segundo a segundo. El historial espectral depende de qué módulos de análisis hayan estado activos. Para tiempos exactos en todo un tema, usá el modo **Archivo**. Usa el mismo motor de análisis que En vivo, pero calcula el PSR y las mediciones estéreo sobre el archivo entero, no en ventanas deslizantes.
 
 ### Con el teclado
 
 - **Resumen**: Estado (la línea de estado en pantalla), Resultado (el titular), Mediciones (la línea de cifras de arriba: loudness integrado, LRA, PLR, correlación y tonalidad) y Base de comparación (cuántos segundos, comparado con la referencia o con la tendencia de tu mezcla, y true peak).
 - **Cómo se va a sentir**, **Dónde traduce**, **Qué revisar y dónde**: una fila por hallazgo. Cada fila lee la frase completa con sus números, seguida de su gravedad: problema, advertencia o nota (para los dispositivos: OK, advertencia o no pasa). Una sección vacía es una fila que lo dice.
 - **Dentro de rango**: una fila por cada regla que se chequeó y pasó.
+- **Comparación con la referencia**: Referencia (nombre y tramo seleccionado), Loudness, Máx true peak, Loudness range, PLR, PSR (con la diferencia respecto al objetivo), Factor de cresta, Correlación, Ancho, Balance y Pérdida mono. Si no hay referencia, dice «sin referencia cargada».
 - **Acciones**:
-  - **Reiniciar análisis**.
+  - **Reiniciar análisis**: hace un reinicio global. Borra las mediciones compartidas acumuladas, pero conserva la referencia cargada.
   - **Modo**: En vivo o Archivo; más elige Archivo, menos En vivo, Intro cambia.
-  - **Cargar un archivo para evaluar**: abre un diálogo de archivo y pasa al modo archivo.
+  - **Cargar un archivo para evaluar**: abre un diálogo de archivo y pasa al modo Archivo.
+  - **Cargar archivo de referencia**: abre un diálogo para elegir la pista de referencia compartida. No es lo mismo que cargar un archivo para evaluar y no cambia al modo Archivo.
+  - **Quitar referencia**: quita la pista de referencia compartida.
 
 Los nombres de las secciones y los hallazgos se dicen en el idioma del plugin. Cuando termina el análisis de un archivo, TELESCOPE dice "Archivo analizado" y lee el titular.
 
@@ -594,7 +606,7 @@ Los nombres de las secciones y los hallazgos se dicen en el idioma del plugin. C
 
 Balance tonal (referencia) y Veredicto (modo archivo) pueden analizar un archivo de audio entero en segundo plano, con Intro en su fila de carga. Con el mouse también podés arrastrar un archivo sobre esas lentes.
 
-- **El análisis fuera de línea es idéntico al en vivo**, bit a bit. El motor cuenta muestras, no bloques del host, y el camino del archivo usa el mismo código.
+- **El análisis fuera de línea y el análisis en vivo usan los mismos algoritmos de base.** El motor cuenta muestras, no bloques del host. En vivo, el PSR y las mediciones estéreo usan ventanas deslizantes. Fuera de línea, se toma la mediana del PSR; las mediciones estéreo y el informe de Veredicto en modo Archivo se calculan sobre el archivo entero (o el tramo elegido si es una referencia).
 - **Formatos**: WAV, AIFF, FLAC y Ogg; en Windows también WMA y MP3. Se acepta cualquier archivo; si no se puede leer, se te dice por qué.
 - **La frecuencia de muestreo es la del archivo.** No se remuestrea nada, y ni las bandas de tercio de octava ni los LUFS dependen de la frecuencia de muestreo, así que una referencia a 44,1 kHz se compara directamente con una sesión a 48 kHz.
 - **Es rápido**: un minuto de audio tarda bastante menos de un segundo en una computadora moderna.
@@ -618,7 +630,7 @@ Los números se dicen con punto decimal en todos los idiomas, como en pantalla: 
 
 ## Límites conocidos
 
-- La versión para macOS es experimental: compila y pasa la validación, pero no se probó con VoiceOver.
+- La versión para macOS es experimental y no se probó con VoiceOver. La CI verifica el VST3 con pluginval; el AU se compila y se firma ad hoc, pero no se verifica por separado con pluginval.
 - Probado con NVDA en REAPER. Otros hosts y lectores de pantalla deberían funcionar, pero no se probaron.
 - Si otro programa mantiene bloqueado el archivo de ajustes compartido más de un segundo, el tema, el idioma o el tamaño de ventana no se guardan esa vez, y una ventana nueva abre con los valores por defecto.
 - Las fuentes principales no tienen cirílico. Con el ruso elegido, el sistema sustituye la fuente, así que el texto en ruso se ve distinto del resto.

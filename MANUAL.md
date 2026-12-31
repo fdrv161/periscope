@@ -39,7 +39,7 @@ The analysis engine, the lenses and the measurement notes come from the original
 
 Thirteen **lenses** over one analysis engine, plus a rules engine (Verdict) that turns what was measured into sentences. Each sentence carries the number behind it.
 
-- **It does not touch your audio.** TELESCOPE reads the left and right channels, analyses them on its own thread and writes nothing back. Zero latency, no tail, bit-exact output. The author verifies this with automated tests. This holds while the host parameters In, Out and In Phase stay at their defaults: they are not in the plugin window, but your DAW's parameter list and automation show them, so leave them alone.
+- **It does not touch your audio.** TELESCOPE reads the left and right channels, analyses them on its own thread and writes nothing back. Zero latency, no tail, bit-exact output. The author verifies this with automated tests. Periscope is listen-only: even if your DAW exposes In, Out and In Phase, they never affect the audio.
 - **The audio never waits for a measurement.** Analysis runs on a separate thread.
 - **Stereo or mono input.** A mono input is measured as identical left and right (correlation +1, width 0). No surround, no Ambisonics.
 - **It does not locate sources.** Field and the polar views show energy by pan direction, not where a sound was in a room.
@@ -50,13 +50,13 @@ Thirteen **lenses** over one analysis engine, plus a rules engine (Verdict) that
 The original interface is fully painted, so screen readers found nothing in it. This build puts real, focusable controls on top of the painted interface:
 
 - a **lens list**, a **readings panel** and a **plugin panel**, all reachable with Tab;
-- every number of every lens as text rows ("Integrated, -14.2 LUFS");
-- every setting adjustable from the keyboard;
+- text readings and keyboard control in all 13 lenses ("Integrated, -14.2 LUFS");
+- readings and descriptions for visual views, rather than a point-by-point account of Waterfall's back rows or Scope's raw geometry;
 - spoken messages when a background analysis finishes;
 - speech in seven languages: English, Spanish, Portuguese, French, German, Italian and Russian;
 - Russian on screen as well.
 
-For sighted users nothing changes: the mouse works exactly as before, and a mouse click does not move keyboard focus into the plugin, so your DAW shortcuts keep working.
+Periscope keeps the original layout and mouse controls, with FREEZE and RESET buttons in Spectrum. Clicking does not move keyboard focus into the plugin, so your DAW shortcuts keep working.
 
 Tested with NVDA in REAPER on Windows. Other screen readers that use UI Automation (Narrator, JAWS) should work too.
 
@@ -81,7 +81,7 @@ The build is not code-signed. That does not affect a VST3 loaded by a DAW.
 
 ### macOS (experimental)
 
-VST3 and AU, universal (Apple Silicon and Intel), macOS 11 or newer. It builds and passes pluginval, but **speech has only been tested with NVDA on Windows**. JUCE exposes the same controls to VoiceOver and the announcements use VoiceOver's own mechanism, so it may work well, partly, or not at all. If you try it, please [report how it goes](https://github.com/fdrv161/periscope/issues).
+VST3 and AU, universal (Apple Silicon and Intel), macOS 11 or newer. CI checks the VST3 with pluginval. The AU is built and signed ad hoc, but is not checked separately with pluginval. **Speech has only been tested with NVDA on Windows**. JUCE exposes the same controls to VoiceOver and the announcements use VoiceOver's own mechanism, so it may work well, partly, or not at all. If you try it, please [report how it goes](https://github.com/fdrv161/periscope/issues).
 
 1. Download [`Periscope-macos.zip`](https://github.com/fdrv161/periscope/releases/latest/download/Periscope-macos.zip) and open it.
 2. Copy `Periscope.vst3` into `~/Library/Audio/Plug-Ins/VST3` and `Periscope.component` into `~/Library/Audio/Plug-Ins/Components`.
@@ -93,7 +93,7 @@ VST3 and AU, universal (Apple Silicon and Intel), macOS 11 or newer. It builds a
 
 4. Rescan plugins in your DAW. Logic may need a restart to list the AU.
 
-On macOS the keys are the same as below, with Option in place of Alt.
+On macOS, use Option in place of Alt. For copy, use Cmd+C and Cmd+Shift+C.
 
 ---
 
@@ -124,21 +124,23 @@ For the keyboard it is three panels, in this Tab order:
 
 Tab moves forward and Shift+Tab moves back. After the last panel Tab wraps to the first.
 
-Only the modules the open lens needs are computed, so lenses you are not looking at cost nothing. The exceptions are loudness and lightweight broadband stereo (correlation, width, balance, mono loss and the 10-second picture), which stay warm in the background so integrated loudness, clip counts, Dynamics and Scope are ready the moment you switch to them.
+Loudness and lightweight broadband stereo (including Scope's 10-second picture) stay warm in the background. Tonal balance starts its spectral average again when you switch back. Verdict uses Reference and CQT alongside the always-on loudness measurements; it doesn't keep the main Spectrum or StereoBands modules running.
 
 ---
 
 ## Keyboard reference
 
+**F2** reads a quick summary of the active lens without moving the cursor. **F3** toggles Spectrum Freeze. Both work from all three panels, even in edit mode. Outside Spectrum, F3 says "Freeze is only available in Spectrum".
+
 ### Lens list
 
 - **Up / Down**: choose a lens (it opens at once).
-- **A letter**: jump to the next lens whose name starts with that letter.
+- **Home / End**: first or last lens. **Page Up / Page Down**: move 10 rows at a time.
+- **A letter**: jump to the next lens whose name starts with that letter. With **Shift**, search backwards.
+- **F5**: read the current lens again. The copy shortcuts below work here too.
 - **Enter**: go to the readings of the lens.
 - **Tab / Shift+Tab**: next or previous panel.
 - **F1**: spoken help.
-- **F2**: speak a quick summary of the active lens without moving the cursor (works in all 13 lenses).
-- **F3**: freeze or unfreeze the Spectrum frame locally without pausing background analysis (also available in the Freeze row in Spectrum Settings and the FREEZE button on the plot).
 
 ### Readings
 
@@ -149,16 +151,16 @@ Moving:
 - **Home / End**: first or last row of the group.
 - **Ctrl+Home / Ctrl+End**: first or last row of the whole grid.
 - **Page Up / Page Down**: 10 rows up or down.
-- **A letter or digit**: next row starting with it. With **Shift**: previous.
+- **A letter or digit**: next matching row in the current group. With **Shift**: previous. On a row without an EQ Q reading, **Q** falls back to first-letter search. The Q shortcut also works by physical key on the Russian layout.
 - **F5**: read the row again with a fresh value. Readings are live, so this is how you follow a changing number.
 
 Changing values:
 
-- **Plus / Minus** (main keyboard or numpad; `=` also counts as plus): one step.
+- **Plus / Minus** (main keyboard or numpad; `=` also counts as plus and `_` as minus): one step.
 - **Alt+Up / Alt+Down**: one step.
 - **Alt+Page Up / Alt+Page Down**: a big step.
 - **Alt+Home / Alt+End**: minimum or maximum.
-- **Enter on a setting**: edit mode. Then **Up / Down** change the value, **Page Up / Page Down** make a big step, and **Enter** or **Escape** leave edit mode.
+- **Enter on a setting**: edit mode. **Up** or **Right** steps up; **Down** or **Left** steps down. **Page Up / Page Down** make a big step, **Home / End** jump to minimum or maximum, and **F5** reads just the value. **Enter** or **Escape** finish editing; **Tab / Shift+Tab** finish editing and switch panels.
 - **Enter on an action** (Reset, Load and so on): run it.
 - **Enter on a plain reading**: read it again.
 
@@ -168,16 +170,14 @@ Other keys:
 
 - **Escape**: back to the lens list (or out of edit mode).
 - **F1**: spoken help. On a row that has its own help (the Spectrum settings, for example) it explains that row; elsewhere it gives the help of the panel.
-- **F2**: speak a quick summary of the active lens without moving the cursor (works even in edit mode).
-- **F3**: freeze or unfreeze the Spectrum frame (also via the Freeze row or the FREEZE plot button).
 - **Tab / Shift+Tab**: next or previous panel.
-- **Ctrl+C**: copy the current row as text, the way it is spoken. **Ctrl+Shift+C**: copy the whole group, its name and then one row per line, for example all the Spectrum readings. Paste them into notes or a message.
+- **Ctrl+C** (**Cmd+C** on macOS): copy the current row as spoken. **Ctrl+Shift+C** (**Cmd+Shift+C**): copy the group name and one row per line. Paste them into notes or a message.
 
 ### Keys that go to your DAW
 
 - **Space**: start and stop the transport.
 - **Ctrl and Alt shortcuts** that the plugin does not use (Ctrl+S, Alt+F4 and so on).
-- **Function keys** other than F1 and F5.
+- **Function keys** other than F1, F2, F3 and F5.
 
 Other plain keys are kept by the plugin while it has focus, so an arrow or Delete never triggers a DAW action by accident.
 
@@ -195,7 +195,7 @@ Everything else is spoken in response to your keys.
 
 ## The plugin panel
 
-The rows of the third panel, in order:
+Press **Escape** to return to the lens list. The rows of the third panel, in order:
 
 - **Bypass**: Enter or plus/minus switch it on and off. TELESCOPE passes audio through unchanged either way.
 - **Preset**: the current preset name, with "modified" if you changed something. **Plus / minus** select the next or previous preset, factory presets and yours in one list, going round. **Enter** opens the preset menu; arrow keys and Enter choose, and focus returns to this row afterwards. In the menu, Production holds the four factory presets (the Loudness lens with no target, Spotify, Apple or YouTube), Sound design is empty in this plugin, and User lists your own presets once you have saved some.
@@ -236,11 +236,12 @@ Each lens below has two parts: what it measures and how to read it (from the aut
 ### With the keyboard
 
 - **Readings**: Integrated, Short-term, Momentary, Loudness range, True peak max (overall, then left and right), Max short-term, Max momentary, History, Target (the platform and how far you are from it). A value that is still filling is followed by "partial". When the analysis had to skip audio because the computer could not keep up, the screen shows an amber "analysis behind" line: TELESCOPE says it once when it appears, and Integrated is followed by "analysis fell behind" until the next reset.
+- With a reference loaded, **Integrated**, **Loudness range** and **True peak max** add a short reference delta.
 - **History** tells the three minutes of short-term history on screen the way the eye reads the graph: steady stretches with their length and level, oldest first, then the loudest and the quietest moment. For example: "last 3 minutes, 40 seconds around -14 LUFS, then 1 minute 20 seconds around -9 LUFS, then 1 minute around -11 LUFS, up to now, loudest -8.7 LUFS, 1 minute 30 seconds ago". It shows where the chorus is louder than the verse, or where the loudness jumped. At most five stretches: when there are more steps, small ones are joined, as the eye sees fewer steps from further away.
 - **Actions**:
   - **Platform target**: plus and minus step through none, Spotify, Apple Music, YouTube, Amazon Music, Tidal and Deezer. It is also the host parameter "Target", so it can be automated.
   - **Pause**: Enter pauses or resumes measuring.
-  - **Reset**: Enter clears everything and starts again.
+  - **Reset**: Enter runs the global reset. It clears shared measurements, including loudness, dynamics, clips, correlation history and spectrum data, but keeps the loaded reference.
 
 ---
 
@@ -265,11 +266,13 @@ The line on screen is your PSR target, 8 dB until you change it (see Actions bel
 
 ### With the keyboard
 
-- **Readings**: PLR, PSR (with "low" under 4 dB, and "below target" under your PSR target, where the bar turns amber), Time below the PSR target (the share of the analysed time, up to the last 10 minutes, with PSR under the target, for example "35 percent of the time below 8 dB, over 2 minutes 10 seconds"; silent seconds are left out), Crest factor (sample peak over RMS since reset, per channel, the higher of the two, with RMS counted the AES17 way so a sine reads 0 dB, as in dpMeter and most meters), Short-term, Most frequent short-term (the histogram's peak and how much of the time it held), Most of the time (where the middle 80 percent of the short-term readings lie, the width of the histogram, for example "-12 to -8 LUFS"), Clip events (count above the threshold), Clips in the last 10 minutes (and how long ago the latest one was).
+- **Readings**: PLR, PSR (with a numeric difference from your target, above or below, and a separate "low" warning under 4 dB; the bar turns amber below the target), Time below the PSR target (the share of the analysed time, up to the last 10 minutes, with PSR under the target, for example "35 percent of the time below 8 dB, over 2 minutes 10 seconds"; silent seconds are left out), Crest factor (sample peak over RMS since reset, per channel, the higher of the two, with RMS counted the AES17 way so a sine reads 0 dB, as in dpMeter and most meters), Short-term, Most frequent short-term (the histogram's peak and how much of the time it held), Most of the time (where the middle 80 percent of the short-term readings lie, the width of the histogram, for example "-12 to -8 LUFS"), Clip events (count above the threshold), Clips in the last 10 minutes (and how long ago the latest one was).
+- With a reference loaded, **PLR**, **PSR** and **Crest factor** add a short reference delta.
 - **Actions**:
   - **Clip threshold**: plus and minus move it by 0.1 dB, a big step is 0.5 dB.
   - **PSR target**: plus and minus move it by 0.5 dB, a big step is 1 dB, from 3 to 20 dB. Kept in the project. As a guide: about 12 to 14 dB for a mix, 7 to 8 for a loud master that still breathes, 5 to 6 for dance music.
-  - **Pause** and **Reset**: Enter.
+  - **Pause**: Enter pauses or resumes measuring.
+  - **Reset**: Enter runs the same global reset as in Loudness, clearing shared measurements but keeping the reference.
 
 ---
 
@@ -302,37 +305,43 @@ Slope and Smoothing exist to help the eye: Slope makes a balanced mix look flat,
 
 - **Readings**:
   - **Probe**: a frequency cursor that moves by notes. Plus and minus move it a semitone, a big step is an octave, and the range is about 20 Hz to 20 kHz. It reads the frequency, the note name, the level of the left and right channels (with peak hold if it is on) and how far it is from the line, for example "3 dB above the line". The levels are the plot's, with the Slope. With smoothing on, the level is the height of the smoothed curve, as drawn, and the hold is the unsmoothed peak: that is the number the mouse box shows (the box always shows the unsmoothed level). With smoothing off, the probe and the box agree. The crosshair on screen follows the probe, so a sighted helper can see where you are. In bar mode it also says the bar under it, for example "bar -27 dB", as the mouse readout does.
-  - **Signal tilt**: how the curve leans on the plot from 50 Hz to 10 kHz, for example "falls 1.5 dB per octave, darker than the line", "rises 0.3 dB per octave, brighter than the line" or "flat, follows the line". The Slope makes a balanced mix flat, so this is how much darker or brighter the mix is than the Slope expects. As for the eye, a narrow spike or notch, such as a single loud tone, does not change it. With Slope at 0 it is the signal's own tilt: pink noise falls 3 dB per octave, a typical mix about 4.5.
-  - **Shape against the line**: the first glance at the picture. First the height of the line, then the stretches of the curve that stand out above or below it (see below what counts as standing out), from low to high, with their average distance, for example "line at -42 dB; 35 to 80 Hz +5 dB, 85 to 400 Hz -4 dB, 450 Hz to 2 kHz +3 dB, above 12 kHz -8 dB". A range that is not mentioned follows the line. It always looks at a broad 1/3 octave view, whatever the Smoothing, so the overview does not change while you zoom into details.
+  - **Signal tilt**: how the curve leans on the plot from 50 Hz to 10 kHz, for example "falls 1.5 dB per octave, darker than the line", "rises 0.3 dB per octave, brighter than the line" or "flat overall tilt". The Slope makes a balanced mix flat, so this is how much darker or brighter the mix is than the Slope expects. As for the eye, a narrow spike or notch, such as a single loud tone, does not change it. With Slope at 0 it is the signal's own tilt: pink noise falls 3 dB per octave, a typical mix about 4.5.
+  - **Shape against the line**: the first glance at the picture. First the height of the line, then the stretches of the curve that stand out above or below it (see below what counts as standing out), from low to high, with their average distance, for example "line at -42 dB; 35 to 80 Hz +5 dB, 85 to 400 Hz -4 dB, 450 Hz to 2 kHz +3 dB, above 12 kHz -8 dB". It lists up to six of the most significant regions. If none reach the threshold, it says "no broad deviations of X dB or more". It always looks at a broad 1/3 octave view, whatever the Smoothing, so the overview does not change while you zoom into details.
   - **Masking**: with Masking on in the settings, the masked ranges and the ranges below hearing, from low to high, for example "masked: 870 Hz to 1.3 kHz; below hearing: above 18 kHz", or "nothing masked". With it off, the row says "Off". The probe, the peaks and the dips add "masked" or "below hearing" when their frequency is.
   - **Peaks and dips** (up to 10 of each): places where the curve stands out from the neighbouring frequencies, the most prominent first. How much a hump stands out is measured the way the eye sees it: above the higher of the two valleys beside it (for a hole, below the lower of the two crests). Smoothing sets their size:
     - With smoothing off, the peaks are narrow resonances and strong notes: frequency, note with cents, how many dB it stands out, and its level on the plot.
-    - With smoothing on, they are humps and holes: frequency, where it starts and ends (for example "290 to 400 Hz", handy for an EQ band), and how many dB it stands out.
+    - With smoothing on, they are humps and holes: frequency, where it starts and ends (for example "290 to 400 Hz", handy for an EQ band), how far it stands out from nearby frequencies, and how far it is above or below the median line (or "on the line"). A local peak can still sit below the line.
 
-    The list keeps the 10 most prominent of each; the Smoothing row says how many there are in all. Unsmoothed there are dozens of spikes and the list holds the tallest, as the eye picks them out; at 1/6 octave there are a few humps and usually all of them fit. If nothing stands out, the row says "none". Dips are listed only with smoothing on. **Enter** on a peak or a dip moves the probe there and the cursor to the probe row, so you can walk around it by semitones. **Q** on a peak or a dip says the Q of an EQ bell of the same width, for example "440 Hz, Q 5.3": the frequency first, as the list can change while music plays. It is counted the usual way, from the width at half the height in dB (RBJ cookbook, Equalizer APO and most EQs: one octave is Q 1.41); FabFilter Pro-Q counts about 1.4 times higher. Smoothing makes narrow peaks wider, so when the Q says "limited by the smoothing", turn smoothing off or to 1/24 to measure a narrow resonance. In the bass with a small FFT the hump is as wide as the FFT window itself; then the Q adds "limited by the FFT size", and a bigger FFT measures it. While music plays, the list and the shape hold still for a second, so rows read one after another agree.
+    The list keeps the 10 most prominent of each; the Smoothing row says how many there are in all. Unsmoothed there are dozens of spikes and the list holds the tallest, as the eye picks them out; at 1/6 octave there are a few humps and usually all of them fit. If nothing stands out, the row says "none". Dips are listed only with smoothing on. **Enter** on a peak or a dip moves the probe there and the cursor to the probe row, so you can walk around it by semitones. **Q** on a peak or a dip says the Q of an EQ bell of the same width, for example "440 Hz, Q 5.3": the frequency first, as the list can change while music plays. It is counted the usual way, from the width at half the height in dB (RBJ cookbook, Equalizer APO and most EQs: one octave is Q 1.41); FabFilter Pro-Q counts about 1.4 times higher. Smoothing makes narrow peaks wider, so when the Q says "limited by the smoothing", turn smoothing off or to 1/24 to measure a narrow resonance. In the bass with a small FFT the hump is as wide as the FFT window itself; then the Q adds "limited by the FFT size", and a bigger FFT measures it. Q is rounded to two decimals below 1, one decimal from 1 to under 10, and a whole number from 10 up ("Q 12"). At the grid limit it says "Q ... or more". While music plays, the list and the shape hold still for a second, so rows read one after another agree.
 - **Third-octave bands**: the 30 standard bands from 25 Hz to 20 kHz, with the level of each. A band that holds no FFT bin at this size (40 Hz at 48 kHz with FFT 4096, several bass bands with FFT 1024) says "not measurable at this FFT size", as the bars mark it. A band reads the power of what is in it, the same with any window: a sine of amplitude 0.5 inside the 1 kHz band reads -6 dB there, as on the curve. A band narrower than about three FFT bins adds "limited by the FFT size": noise still reads right there, but a lone tone spreads past the band edges and reads lower; use a larger FFT for the bass.
 - **Settings**: the buttons under the plot, the ones that matter most for listening first:
   - **Weighting**: Slope, A, B, C, D, K, ITU-R 468, ISO 226, inverse X-curve, inverse N-curve. The value is followed by the new signal tilt.
   - **Masking**: on or off.
   - **Slope**: 0 to 4.5 dB per octave. The value is followed by the new signal tilt, so you hear the effect at once. It is used only when Weighting is Slope; otherwise the row says so, and changing it brings the slope back.
   - **Smoothing**: off, 1/24, 1/12, 1/6 or 1/3 octave. 1/3 octave leaves only the overall balance, the usual view for comparing mixes. The value is followed by how many peaks and dips stand out at this smoothing, for example "1/6 octave, peaks: 7, dips: 5": you hear how busy the picture is.
-  - **Average**: off, a running average (its time is spoken), or infinite.
+  - **Average**: off, a running average (its time is spoken), or Infinite. Only Infinite skips silence, so pausing or stopping the DAW won't dilute the average.
   - **Peak hold**: off, 12 dB per second, 30 dB per second, infinite.
   - **Range**: 60, 90 or 120 dB, how far below 0 dB the plot goes. It also sets what counts as standing out, see below.
   - **FFT size** (1,024 to 32,768 points), **Window** (Hann, Blackman-Harris, Kaiser), **Overlap**, **Channel** (left, right, mid, side, left and right), **Display** (FFT curve, third-octave bars, Bark bars).
+  - **Freeze**: Enter or F3 toggles it, plus turns it on and minus turns it off. The FREEZE button does the same. It holds the local frame without stopping background analysis. Before the first frame arrives, F3 says "No spectrum data yet". Switching lenses clears the frozen frame.
+    - Turning Masking off or changing Slope, Weighting, Range, Display or Smoothing keeps the frame frozen.
+    - Turning Masking on or changing FFT size, Window, Overlap, Channel, Average or Peak hold releases it and says "Spectrum unfrozen" once.
+  - **Reset**: Enter or the RESET button clears the spectrum average, peak hold and linked spectrogram history. It releases Freeze without a separate announcement and says "Spectrum reset". Loudness, Dynamics and Verdict are not reset.
 - **F1** on the probe, the signal tilt, the shape, a peak or dip, or any setting explains it in a sentence or two.
+
+**Quick Summary (F2).** It starts with "Frozen." if the frame is frozen, then gives the overall tilt and up to two broad deviations: the strongest region above the line and the strongest below it, in low-to-high order. Next comes the top peak, with its prominence and distance from the line. If there are no broad deviations, it can read up to two peaks instead.
 
 **What counts as standing out.** An analyser has no threshold: the eye notices a bump when it has some height on screen. The plot always spans the same pixels, so that height depends on the Range. TELESCOPE counts a stretch, a peak or a dip when it stands out by a twentieth of the Range: 3 dB at 60 dB, 4.5 dB at 90, 6 dB at 120. It is the same at every smoothing, so the smoothing alone decides how much detail there is, as on screen. To hear smaller bumps, choose a smaller Range, just as a sighted user would to see them.
 
 A way to use it while mixing:
 
-1. For a whole song, set Average to infinite and press Reset (in the Loudness or Dynamics lens) at the start.
+1. For a whole song, open Spectrum's Settings, set Average to Infinite and press Enter on the local Reset before playback.
 2. Read Signal tilt and Shape: is the mix brighter or darker than the line, and which ranges stick out or sag?
 3. Smoothing at 1/6 octave: the peaks and dips are the humps and holes inside those ranges, with their edges.
 4. Smoothing off: the peaks are narrow resonances and strong notes. A resonance shows in both the level and the peak hold; a peak that is only in the hold was a short hit.
-5. Enter on a peak, then plus and minus around it to hear its width. When you need every number from the same moment, use Pause in the Loudness or Dynamics lens: it holds every lens, Spectrum included.
+5. Enter on a peak, then plus and minus around it to hear its width. Press F3 to hold a single frame while you inspect it.
 
-The FFT settings are shared with Spectrogram, Waterfall and the other spectral lenses: it is one setting, not a copy.
+The FFT settings are shared with Spectrogram, Waterfall and the other spectral lenses: it is one setting, not a copy. Switching to a lens that doesn't use the spectrum engine clears the accumulated spectrum data.
 
 ---
 
@@ -353,7 +362,7 @@ On screen, the mouse over the picture shows one point: how long ago, the frequen
 - **Readings**:
   - **Probe**: the frequency. Plus and minus move it a semitone, Alt with Page Up or Page Down an octave. For example "1.05 kHz, -34 dB, 2.5 seconds ago".
   - **Probe time**: how long ago it looks. Plus goes a quarter second further back, minus towards now, Alt with Page Up or Page Down one mark of the time scale (2, 5 or 10 seconds, as on screen), Alt with Home now, Alt with End the oldest moment on screen. It also says the loudest frequency at that moment, the brightest point of the column: "2.5 seconds ago, 1.05 kHz, -34 dB, loudest at that moment: 6.3 kHz, -20 dB".
-- **Settings**: History, Range, Channel, Palette (Ovni, Inferno, Viridis, Spectrum). They are shared with Spectrum, so you can set them here too.
+- **Settings**: History, Range, Channel, Palette (Ovni, Inferno, Viridis, Spectrum). Range and Channel are shared with Spectrum. History and Palette are not Spectrum settings; Palette is shared with the other views listed above.
 
 The probe gives the loudest point within a quarter tone and a quarter second, so a short click between two steps is not missed. The crosshair on screen follows the probe, so a sighted helper sees where it looks; its box reads the single point under the crosshair and can be a little lower.
 
@@ -447,11 +456,10 @@ Note names follow the plugin language (letters, do-re-mi, or German with H and B
 ### With the keyboard
 
 - **Readings** (Directions only in Hemisphere mode, like the half circle it reads): Picture, Correlation history (the needle over the whole time since reset, up to 10 minutes, one value per second, recorded whatever lens is open: how long it was below zero, how long below 0.5, and the lowest value, for example "over 3 minutes 20 seconds: below zero 4 seconds, below 0.5 40 seconds, lowest -0.21"), Correlation (with a word for its meaning, such as "nearly mono" or "out of phase"), Width, Balance ("1.2 dB louder on the right", or "centred"), Mono loss, Out of phase energy (percent), Measured over (the window length), Directions: where the energy sits from left to right, as the filled half circle shows it, for example "centre: 10 percent right, spread from 40 percent left to 60 percent right, strongest at 80 percent right". Out-of-phase energy is not in it: it has its own row.
-- **Settings**: Mode (Lissajous, Polar, Hemisphere), Oscilloscope trigger (on, off), Window, Hemisphere decay (12, 24 or 48 dB per second) and Hemisphere scale (relative or decibels), these two only in Hemisphere mode, as on screen. Stereo measurements use the shared passive reference when one is loaded; the lens reports its delta without affecting audio.
+- **Settings**: Mode (Lissajous, Polar, Hemisphere), Oscilloscope trigger (on, off), Window, Hemisphere decay (12, 24 or 48 dB per second) and Hemisphere scale (relative or decibels), these two only in Hemisphere mode, as on screen.
+- With a reference loaded, **Correlation**, **Width** and **Mono loss** add a short reference delta. **Balance** does not.
 
-The picture itself is not described in text: its meaning is these numbers.
-
-**Picture** says in words what the goniometer and the correlation needle show, as a sighted user reads them: "almost mono" (a vertical line), "normal stereo" (a round cloud), "very wide" (a flat cloud), "out of phase" or "like a flipped polarity" (a horizontal line, the mix cancels in mono). What matters is where the needle stays, not one moment: a short dip below zero from a wide reverb is harmless, staying below zero means parts of the mix vanish in mono. So the word comes from the last 10 seconds, followed by how much of that time the correlation was below zero and its lowest value. Bass and kick should stay close to mono; check them in the Band correlation lens. In silence it says "no signal", and so do Correlation, Width, Balance, Mono loss and Out of phase energy. With one channel alone it says "one channel only, left" or "right"; with the other channel 6 to 20 dB quieter, "leaning left" or "leaning right" follows the word.
+The raw 2D geometry isn't read point by point. **Picture** describes the stereo shape and the correlation needle in plain words, as a sighted user reads them: "almost mono" (a vertical line), "normal stereo" (a round cloud), "very wide" (a flat cloud), "out of phase" or "like a flipped polarity" (a horizontal line, the mix cancels in mono). What matters is where the needle stays, not one moment: a short dip below zero from a wide reverb is harmless, staying below zero means parts of the mix vanish in mono. So the word comes from the last 10 seconds, followed by how much of that time the correlation was below zero and its lowest value. Bass and kick should stay close to mono; check them in the Band correlation lens. In silence it says "no signal", and so do Correlation, Width, Balance, Mono loss and Out of phase energy. With one channel alone it says "one channel only, left" or "right"; with the other channel 6 to 20 dB quieter, "leaning left" or "leaning right" follows the word.
 
 ---
 
@@ -517,7 +525,7 @@ For numbers per third-octave band, use Band correlation.
 
 **It compares tilt, not level.** Both curves are normalised by their own integrated loudness, so the same pink noise at -14 and at -20 LUFS shows no difference at all. Without that the graph would answer "which one is louder", which Loudness already tells you.
 
-**So the difference sums to zero.** Add 6 dB to everything above 2 kHz and the overall loudness rises too. The lens then shows about +1.7 dB in the top and -4.3 dB in the bass: still a 6 dB gap between the two regions, but counted at equal loudness, which is how you compare a mix with a reference.
+**The overall loudness difference is compensated.** Add 6 dB above 2 kHz and the overall loudness rises too. The lens might show +1.7 dB in the top and -4.3 dB in the bass: still a 6 dB gap, but with the tracks matched for loudness.
 
 **How to read it.** A fixed scale, so two captures of the same mix stay comparable. The ±3 dB band on screen is a reference, not a judgement. A band that only one side can measure is never shown as "no difference": the row says why it cannot be compared.
 
@@ -529,15 +537,16 @@ For numbers per third-octave band, use Band correlation.
   - **State**: what the lens is doing, as the status line on screen says (measuring, analysing the reference and so on).
   - **Reference**: the reference file name, or "none".
   - **Reference section**: the part of the reference being used, or "whole file".
-  - **Shape against the reference**: the first glance at the difference curve, as Spectrum's shape against its line, with the reference in place of the line. The broad stretches where your mix is 3 dB or more above or below the reference (the band drawn on screen), each with its average difference, for example "85 to 180 Hz +4 dB, above 11 kHz -6 dB"; or "all within 3 dB of the reference". Loudness is already matched, so overall level does not show here. **Q** on this row says the EQ setting for each stretch, for example "85 to 180 Hz: around 125 Hz, Q 1.4; above 11 kHz: shelf": the centre and Q of a bell of the same width (counted as on Spectrum's peaks), or a shelf for a stretch that reaches the end of what both sides measured (with a reference cut at 16 kHz, that end is 16 kHz). A single band says "or more": a third of an octave is the narrowest this view can tell. The edges are where the difference crosses 3 dB, not half its height, so take the Q as a starting point; a bell is often set a little wider.
+  - **Shape against the reference**: the first glance at the difference curve, as Spectrum's shape against its line, with the reference in place of the line. Up to six of the most significant stretches where your mix is 3 dB or more above or below the reference, each with its average difference, for example "85 to 180 Hz +4 dB, above 11 kHz -6 dB"; or "all within 3 dB of the reference". Loudness is already matched, so overall level does not show here. **Q** suggests an EQ setting for each of those stretches, for example "85 to 180 Hz: around 125 Hz, Q 1.4; above 11 kHz: shelf": the centre and Q of a bell of the same width (counted and rounded as on Spectrum's peaks), or a shelf for a stretch that reaches the end of what both sides measured (with a reference cut at 16 kHz, that end is 16 kHz). A single band says "or more": a third of an octave is the narrowest this view can tell. The edges are where the difference crosses 3 dB, not half its height, so take the Q as a starting point; a bell is often set a little wider.
   - **Tilt against the reference**: how the difference leans from 50 Hz to 10 kHz, for example "darker than the reference by 0.8 dB per octave", or "same tilt as the reference". A tilt says the whole balance leans one way; a shape without a tilt points at single regions.
   - **Largest difference 1 to 5**: the bands where your programme differs most from the reference, for example "125 Hz, 3.2 dB louder than the reference".
-- **Comparison with the reference**: your mix against the reference, in the same units as the Loudness and Dynamics lenses. Your mix counts from the last reset; the reference is the whole file or its section.
+- **Comparison with the reference**: your mix against the same reference Verdict uses, either the whole file or the selected section. Accumulated live readings count from the last reset; live PSR and stereo use rolling windows.
   - **Loudness**: how much to turn the reference down or up so that both play equally loud, then both integrated values. For example: "reference louder by 2.6 dB, turn it down by 2.6 dB; your mix -12.4 LUFS, reference -9.8 LUFS". Set the reference track's fader by that amount and compare by ear at the same loudness.
   - **Loudness range**, **PLR** and **True peak max**: yours and the reference's. A much smaller PLR than the reference's means your mix is more compressed.
+  - **PSR**, **Crest factor**, **Correlation**, **Width**, **Balance** and **Mono loss**: yours and the reference's.
 - **Third-octave bands**: each of the 30 bands with the programme level, the reference level and the difference. Before your mix has played, a band says "programme not measured yet" and the reference level, and the shape and tilt rows say "play your mix to measure it".
 - **Actions**:
-  - **Reset averaging**: restarts the programme's average and keeps the reference.
+  - **Reset averaging**: runs the global reset. It clears shared accumulated measurements, not just Tonal balance, but keeps the loaded reference.
   - **Load reference file**: opens a file dialog.
   - **Remove reference**.
   - **Section start** and **Section end**: choose the part of the reference to compare against, without the mouse. Plus and minus move by one second, a big step is 10 seconds, Alt+Home and Alt+End go to the start or end of the file. The new bounds are spoken as you move; the reference is analysed again once you stop.
@@ -564,7 +573,7 @@ Twelve lenses show. This one **says**. The rule is that every sentence carries t
 
 **How a finding reads.** The number first, the mixing term in brackets, and at the end where to look, never what to do: "630 Hz dips 26.0 dB below its own average between 0:20 and 0:35. Check what plays in that band there." Severity is problem, warning or note; problem is kept for things that are objectively broken (clip bursts, DC, bands that cancel in mono).
 
-**What it compares against.** With a reference loaded in Tonal balance, against the reference's shape. Without one, against your material's own spectral trend, a straight line fitted through your mix. The second is deliberate, so no hidden "good mix curve" is passed off as measurement, but it is blunt: a mix with a strong intention can fire a rule with nothing to fix. **Loading a reference is strictly better.**
+**What it compares against.** With a reference loaded in Tonal balance or Verdict, against the reference's shape. Without one, against your material's own spectral trend, a straight line fitted through your mix. The second is deliberate, so no hidden "good mix curve" is passed off as measurement, but it is blunt: a mix with a strong intention can fire a rule with nothing to fix. **Loading a reference is strictly better.**
 
 **What it is not.**
 
@@ -572,17 +581,20 @@ Twelve lenses show. This one **says**. The rule is that every sentence carries t
 - The device checks are generic definitions of classes of systems, not measurements or simulations of real speakers.
 - **"No findings" is not "it's finished".** When nothing fires, it says: "Nothing outside the ranges of these rules. They measure; what they can't hear is yours."
 
-**Live or file.** In live mode Verdict uses the last 10 minutes since reset, once a second. The spectral part is only measured while Verdict or Tonal balance is open, so if you open Verdict halfway through a track, the report starts there. For exact times over a whole track, use **file** mode: the file analysis is identical to the live one.
+**Live or file.** Live Verdict updates once a second and uses up to 10 minutes of history since reset. Open it mid-song and shared loudness and second-by-second history may already be available; spectral history depends on which analysis modules have been running. Use **File** mode for exact times across a whole track. It shares the core analysis with Live, but uses whole-file aggregates rather than rolling windows for PSR and stereo.
 
 ### With the keyboard
 
 - **Summary**: State (the status line on screen), Result (the headline), Measurements (the numbers line at the top: integrated loudness, LRA, PLR, correlation and key) and Comparison basis (how many seconds, compared with the reference or with the trend of your mix, and true peak).
 - **How it will feel**, **Where it translates**, **What to check, and where**: one row per finding. Each row reads the full sentence with its numbers, followed by its severity: problem, warning or note (for the devices: OK, warning or fails). An empty section is one row that says so.
 - **Within range**: one row per rule that was checked and passed.
+- **Reference comparison**: Reference (name and selected range), Loudness, True peak max, Loudness range, PLR, PSR (with target deviation), Crest factor, Correlation, Width, Balance and Mono loss. If there is no reference, it says "no reference loaded".
 - **Actions**:
-  - **Reset analysis**.
+  - **Reset analysis**: runs the global reset, clearing shared accumulated measurements but keeping the loaded reference.
   - **Mode**: live or file; plus selects file, minus live, Enter switches.
   - **Load a file to judge**: opens a file dialog and switches to file mode.
+  - **Load reference file**: opens a file dialog for the shared comparison track. This is separate from loading a file to judge and does not switch to File mode.
+  - **Remove reference**: removes the shared comparison track.
 
 Section names and findings are spoken in the plugin language. When a file analysis finishes, TELESCOPE says "File analysed" and reads the headline.
 
@@ -594,7 +606,7 @@ Section names and findings are spoken in the plugin language. When a file analys
 
 Tonal balance (reference) and Verdict (file mode) can analyse a whole audio file in the background, with Enter on their Load row. With the mouse, you can also drag a file onto those lenses.
 
-- **The offline analysis is identical to the live one**, to the bit. The engine counts samples, not host blocks, and the file path uses the same code.
+- **Offline and live analysis share the core algorithms.** The engine counts samples, not host blocks. Live PSR and stereo use rolling windows; offline PSR is the median, and offline stereo and Verdict's File report use whole-file aggregates (or the selected section for a reference).
 - **Formats**: WAV, AIFF, FLAC and Ogg; on Windows also WMA and MP3. Any file is accepted; if it cannot be read, you are told why.
 - **The sample rate is the file's.** Nothing is resampled, and neither third-octave bands nor LUFS depend on sample rate, so a 44.1 kHz reference compares directly with a 48 kHz session.
 - **It is fast**: a minute of audio takes well under a second on a modern computer.
@@ -618,7 +630,7 @@ Numbers are spoken with a decimal point in every language, as on screen: "-14.2 
 
 ## Known limits
 
-- The macOS build is experimental: it builds and passes validation, but has not been tested with VoiceOver.
+- The macOS build is experimental and has not been tested with VoiceOver. CI checks the VST3 with pluginval; the AU is built and signed ad hoc, but not checked separately with pluginval.
 - Tested with NVDA in REAPER. Other hosts and screen readers should work but have not been tested.
 - If another program keeps the shared settings file locked for more than a second, the theme, language or window size are not saved that time, and a new window opens with the defaults.
 - The main fonts have no Cyrillic. With Russian selected, the system substitutes a font, so Russian text looks different from the rest.

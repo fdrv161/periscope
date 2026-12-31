@@ -2,13 +2,13 @@
 
 **An audio analyser that works with a screen reader.** Loudness, dynamics, spectrum, stereo, key, tonal balance against a reference, and a rules engine that writes down what it measured, all readable with NVDA and fully usable from the keyboard.
 
-This is a fork of [TELESCOPE by OVNI Audio](https://ovniaudio.com/telescope), a free analyser plugin. It is based on TELESCOPE 0.2.0, which the author published as open source under the GNU AGPLv3. The original draws everything as pictures, so screen readers found nothing in it. This fork adds real controls on top: every number as text, every setting from the keyboard, spoken messages when an analysis finishes. For sighted users the plugin looks and works exactly as before.
+This is a fork of [TELESCOPE by OVNI Audio](https://ovniaudio.com/telescope), a free analyser plugin. It is based on TELESCOPE 0.2.0, which the author published as open source under the GNU AGPLv3. The original draws everything as pictures, so screen readers found nothing in it. This fork adds real controls on top: text readings and keyboard control in all 13 lenses, plus spoken messages when an analysis finishes. The plugin keeps the original layout and mouse controls.
 
 ## Download
 
 **[Download Periscope for Windows](https://github.com/fdrv161/periscope/releases/latest/download/Periscope-windows-vst3.zip)**: a ZIP with the VST3 plugin and the manual, for Windows 10 and 11, 64-bit.
 
-**[macOS, experimental](https://github.com/fdrv161/periscope/releases/latest/download/Periscope-macos.zip)**: VST3 and AU, Apple Silicon and Intel. It builds and passes validation, but speech has only been tested with NVDA on Windows: VoiceOver may or may not work well. Reports are welcome.
+**[macOS, experimental](https://github.com/fdrv161/periscope/releases/latest/download/Periscope-macos.zip)**: VST3 and AU, Apple Silicon and Intel. CI checks the VST3 with pluginval. The AU is built and signed ad hoc, but is not checked separately with pluginval. Speech has only been tested with NVDA on Windows: VoiceOver may or may not work well. Reports are welcome.
 
 Release notes: [Releases](https://github.com/fdrv161/periscope/releases).
 
@@ -19,6 +19,13 @@ Install on Windows: extract the ZIP and copy the `Periscope.vst3` folder into `C
 **[Read the manual](MANUAL.md)**: installing, first steps with a screen reader, all keys, and every lens explained, from what it measures to the rows you will hear.
 
 Also in [Russian (Русский)](MANUAL.ru.md) and [Spanish (Español)](MANUAL.es.md). The English manual is the main version; the translations are updated together with it.
+
+## What's new in 1.6.0
+
+- **Spectrum shape and Quick Summary (F2):** smoothed peaks and dips say how far they sit above or below the median line. F2 gives a clearer account of flatness, up to two broad deviations, and the top peak with its distance from the line.
+- **Infinite Average and local Reset:** `Average: Infinite` skips silence, so pausing or stopping the DAW won't pull down the average. Use `Reset` in Spectrum Settings or the RESET button to clear the spectrum average, peak hold and linked spectrogram history without wiping Loudness, Dynamics or Verdict.
+- **Smarter Freeze (F3) and cleaner Q:** turning Masking off keeps Spectrum frozen. Engine changes that release it say "Spectrum unfrozen" once. Q values of 10 or more round to whole numbers (`Q 12` instead of `Q 11.538`).
+- **Less background work:** repaints no longer copy large file analysis results (`FileAnalysis`), Verdict leaves unused Spectrum and StereoBands modules off, and File mode no longer rechecks its report on live ticks. Idle wakeups are down, and preset change detection and MIDI Program Change handling are off the audio thread.
 
 ## What's new in 1.5.0
 
