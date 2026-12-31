@@ -578,13 +578,18 @@ void AnalysisThread::run()
     // arithmetic is many times slower. FileAnalyzer::run does the same, so live and file rows stay identical.
     const juce::ScopedNoDenormals noDenormals;
 
+    int idleCycles = 0;
     while (! threadShouldExit())
     {
         if (resetRequested.exchange (false, std::memory_order_acq_rel))
+        {
+            idleCycles = 0;
             doReset();
+        }
 
         if (spectrumResetPending.exchange (false, std::memory_order_acq_rel))
         {
+            idleCycles = 0;
             spectrum.reset();
             lastSpectrumEmitted = 0;
             if (spectrumFrames != nullptr)
@@ -597,12 +602,12 @@ void AnalysisThread::run()
         const int got = bus.pop (chunkL.data(), chunkR.data(), (int) chunkL.size());
         if (got <= 0)
         {
-            // Periscope: 10 ms, not 2. Every prepared instance polls even when stopped and closed; with dozens of
-            // instances 2 ms meant tens of thousands of wake-ups a second. The bus holds seconds of audio, and
-            // the 100 ms hop does not need 2 ms latency.
-            wait (10);   // ms — nada que analizar todavía
+            // Back off after 50 ms without audio. Notifications interrupt either wait.
+            if (wait (idleCycles < 5 ? 10 : 25)) idleCycles = 0;
+            else if (idleCycles < 5) ++idleCycles;
             continue;
         }
+        idleCycles = 0;
 
         // Periscope: NaN, infinity and absurd values never reach the modules (see SampleGuard.h).
         sanitiseForAnalysis (chunkL.data(), got);

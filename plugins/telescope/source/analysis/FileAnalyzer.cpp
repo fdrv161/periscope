@@ -90,6 +90,25 @@ juce::String FileAnalyzer::currentName() const
     return pendingName;
 }
 
+FileAnalyzer::Status FileAnalyzer::status() const
+{
+    const juce::ScopedLock sl (lock);
+    return { latest.valid, latest.error, latest.warning };
+}
+
+ReferenceFrame FileAnalyzer::referenceCurve() const
+{
+    ReferenceFrame frame;
+    const juce::ScopedLock sl (lock);
+    if (latest.ok && latest.valid)
+    {
+        frame.refIntegrated = latest.integratedLufs;
+        frame.refValid = latest.integratedLufs > kSilenceDb;
+        std::copy_n (latest.bandsDb, ReferenceFrame::kNumBands, frame.refBands);
+    }
+    return frame;
+}
+
 FileAnalysis FileAnalyzer::result() const
 {
     const juce::ScopedLock sl (lock);
@@ -145,6 +164,7 @@ void FileAnalyzer::run()
     publish (m);
     progressValue.store (1.0f, std::memory_order_release);
     // Notify before clearing busy() so callers waiting on !busy() already see the updated engine state.
+    if (onResult) onResult (m.analysis);
     if (onFinished) onFinished();
     running.store (false, std::memory_order_release);
 }

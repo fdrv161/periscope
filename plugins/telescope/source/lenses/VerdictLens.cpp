@@ -157,17 +157,18 @@ void VerdictLens::rebuildReport()
     in.targetIndex       = processor.targetIndex();
     in.clipThresholdDbtp = processor.clipThresholdDbtp();
 
-    const auto refFrame = processor.reference().read();
+    // The live comparison frame only refreshes on audio hops.
+    const auto refFrame = processor.referenceCurve();
     reportLraValid = false;
 
     if (processor.verdictMode() == TelescopeProcessor::verdictFile)
     {
         // MODO ARCHIVO: las filas y los agregados salen del análisis offline, con tiempos exactos.
-        const auto a = processor.verdictAnalysis();
+        auto a = lastFileBusy || processor.verdictFilePath().isEmpty() ? FileAnalysis{} : processor.verdictAnalysis();
         if (a.valid && ! a.secondRows.empty())
         {
-            rows.assign (a.secondRows.begin(), a.secondRows.end());
             in.aggregates  = Verdict::aggregatesFrom (a);
+            rows.swap (a.secondRows);
             reportLraValid = hasLraReading (a.shortTermMax, a.lra);
             in.rows        = rows.data();
             in.n           = (int) rows.size();
@@ -380,35 +381,43 @@ bool VerdictLens::advanceFrame()
 {
     // El informe se REHACE cuando cambió algo que puede cambiarlo, no todos los frames: evaluar 21 reglas
     // sobre 600 filas doce veces por segundo sería tirar CPU para escribir lo mismo.
-    const auto  frame    = processor.analysis().read();
     const auto  lang     = processor.verdictLanguage();
     const int   mode     = processor.verdictMode();
-    const auto  fileRev  = processor.verdictFileRevision();
-    // The analyzer publishes its revision before the new reference reaches the comparison engine.
-    const auto  refRev   = processor.referenceBusy() ? lastRefRev : processor.referenceRevision();
-    const bool  refValid = processor.reference().read().refValid;
-    const bool liveLraChanged = mode != TelescopeProcessor::verdictFile
-                             && hasLraReading (frame.loudness.shortTermMax, frame.loudness.lra) != reportLraValid;
+    const auto  target   = processor.targetIndex();
+    const auto  clip     = processor.clipThresholdDbtp();
+    const bool  fileBusy = processor.verdictFileBusy();
+    const auto  fileRev  = fileBusy ? lastFileRev : processor.verdictFileRevision();
+    const bool  refReady = ! processor.referenceBusy() && processor.referencePath().isNotEmpty();
+    const auto  refRev   = refReady ? processor.referenceRevision() : 0u;
+    bool liveChanged = false;
+    if (mode == TelescopeProcessor::verdictLive)
+    {
+        const auto frame = processor.analysis().read();
+        liveChanged = frame.secondsAnalysed != lastSeconds
+                   || hasLraReading (frame.loudness.shortTermMax, frame.loudness.lra) != reportLraValid;
+        lastSeconds = frame.secondsAnalysed;
+    }
 
-    const bool changed = frame.secondsAnalysed != lastSeconds || mode != lastMode
-                      || lang != lastLanguage || fileRev != lastFileRev || liveLraChanged
-                      || refRev != lastRefRev || refValid != lastRefValid;
+    const bool changed = liveChanged || mode != lastMode || target != lastTarget || clip != lastClipThreshold
+                      || lang != lastLanguage || fileRev != lastFileRev || fileBusy != lastFileBusy
+                      || refRev != lastRefRev;
 
     if (changed)
     {
-        lastSeconds  = frame.secondsAnalysed;
+        lastTarget   = target;
+        lastClipThreshold = clip;
+        lastFileBusy = fileBusy;
         lastMode     = mode;
         lastLanguage = lang;
         lastFileRev  = fileRev;
         lastRefRev   = refRev;
-        lastRefValid = refValid;
         rebuildReport();
         buildLines();
     }
 
     // Mientras un archivo se analiza hay que seguir repintando: la barra de progreso se mueve aunque el
     // informe todavía sea el mismo.
-    return changed || processor.verdictFileBusy();
+    return changed || fileBusy;
 }
 
 //======================================================================================== estado

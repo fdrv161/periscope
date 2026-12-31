@@ -48,9 +48,8 @@ public:
 
     juce::String name() const override { return kLensNames[(int) LensId::verdict]; }
     LensId       id() const override   { return LensId::verdict; }
-    // Las CUATRO banderas: el espectro y el estéreo por banda para las lentes que comparten el motor,
-    // kReference para la FFT fija que alimenta la historia por segundo, y kCqt para la tonalidad.
-    juce::uint32 requiredModules() const override { return kSpectrum | kStereoBands | kReference | kCqt; }
+    // SecondHistory uses the fixed reference FFT, CQT key and always-on loudness.
+    juce::uint32 requiredModules() const override { return kReference | kCqt; }
     const juce::ValueTree& stateTree() const override;
 
     // Los rótulos de VERDICT salen de rules:: (la MISMA tabla que las frases del informe, y la misma
@@ -214,9 +213,11 @@ private:
     juce::uint32 lastSeconds = 0xffffffffu;
     juce::uint32 lastFileRev = 0xffffffffu;
     int          lastMode = -1;
+    int          lastTarget = -1;
+    float        lastClipThreshold = 0.0f;
+    bool         lastFileBusy = false;
     juce::String lastLanguage;
     juce::uint32 lastRefRev = 0;
-    bool         lastRefValid = false;
     bool         reportLraValid = false;
 
     std::unique_ptr<juce::FileChooser> chooser;

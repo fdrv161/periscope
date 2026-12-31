@@ -1329,7 +1329,7 @@ juce::String SpectrumLens::a11yFeatureQ (const Feature& f) const
     const double lo = f.loHz, hi = atGrid ? f.loHz * minRatio : f.hiHz;
     const double q  = std::sqrt (lo * hi) / (hi - lo);
     // Two decimals below 1, so broad humps (0.27, 0.18) stay apart (review after 1.3.0).
-    const auto   qs = spoken::trimmed ((float) q, q < 1.0 ? 2 : (q < 10.0 ? 1 : 0));
+    const auto   qs = spoken::filterQ (q);
     // The feature's frequency first: the peak list is rebuilt while music plays, and the answer must say which one.
     auto t = spoken::hz (f.hz) + ", " + (atGrid ? a11ytext::TF ("Q {0} or more", { qs }) : a11ytext::TF ("Q {0}", { qs }));
 

@@ -349,7 +349,7 @@ void TelescopeProcessor::syncVerdictFile (bool onlyIfChanged)
     // Periscope: REAPER restores the state on every undo; the same file, still running or analysed to the end,
     // keeps its result. Also never call existsAsFile() on the message thread (audit M8: offline network shares).
     if (onlyIfChanged && path == verdictStartedPath && ! verdictAnalyzer->fileNotFound()
-        && (verdictAnalyzer->busy() || verdictAnalyzer->result().valid))
+        && (verdictAnalyzer->busy() || verdictAnalyzer->status().valid))
         return;
 
     verdictStartedPath = path;
@@ -366,7 +366,7 @@ juce::String TelescopeProcessor::verdictFileError() const
 {
     if (verdictAnalyzer == nullptr || verdictAnalyzer->busy() || verdictFilePath().isEmpty()
         || verdictAnalyzer->fileNotFound()) return {};
-    return verdictAnalyzer->result().error;
+    return verdictAnalyzer->status().error;
 }
 
 const FileAnalysis TelescopeProcessor::verdictAnalysis() const
@@ -431,7 +431,7 @@ void TelescopeProcessor::setStateInformation (const void* data, int sizeInBytes)
 
 TelescopeProcessor::~TelescopeProcessor()
 {
-    // Accessible fork: the file analyzers go first, explicitly. The reference analyzer's onFinished pushes
+    // Accessible fork: the file analyzers go first, explicitly. The reference analyzer's onResult pushes
     // its result into analysisThread from its own thread, so it must be fully stopped before the engine
     // is (implicit member destruction would do it the other way round).
     verdictAnalyzer.reset();
@@ -505,10 +505,10 @@ void TelescopeProcessor::syncReference (bool onlyIfChanged)
         // (que puede no estar corriendo: en un host sin ventana abierta nadie bombea mensajes).
         // Accessible fork: capture the analyzer itself, not the unique_ptr. During reset() the pointer is
         // already null while ~FileAnalyzer waits for this callback; the analyzer is alive until it returns.
-        fileAnalyzer->onFinished = [this, fa = fileAnalyzer.get()]
+        fileAnalyzer->onResult = [this, fa = fileAnalyzer.get()] (const FileAnalysis& result)
         {
             if (fa->fileNotFound()) analysisThread.clearReference();
-            else                    analysisThread.setReference (fa->result());
+            else                    analysisThread.setReference (result);
         };
     }
 
@@ -530,7 +530,7 @@ void TelescopeProcessor::syncReference (bool onlyIfChanged)
     // The engine still has that reference, because only clearing it (which empties the key) removes it.
     const auto key = path + (ranged ? "|" + juce::String (from, 6) + "|" + juce::String (to, 6) : juce::String());
     if (onlyIfChanged && key == refStartedKey && ! fileAnalyzer->fileNotFound()
-        && (fileAnalyzer->busy() || fileAnalyzer->result().valid))
+        && (fileAnalyzer->busy() || fileAnalyzer->status().valid))
         return;
 
     // Periscope (audit M8): check file existence on the worker thread (start -> RangeAnalyzer::measure)
@@ -608,17 +608,20 @@ juce::String TelescopeProcessor::referenceName() const
 // análisis, así que después de QUITAR la referencia la lente seguía mostrando el aviso de un archivo que
 // ya no está — un cartel verdadero sobre algo que dejó de existir es un cartel falso. Sin path en el
 // estado no hay referencia, y sin referencia no hay nada que advertir.
-juce::String TelescopeProcessor::referenceError() const
+FileAnalyzer::Status TelescopeProcessor::referenceStatus() const
 {
     if (fileAnalyzer == nullptr || fileAnalyzer->busy() || referencePath().isEmpty()
         || fileAnalyzer->fileNotFound()) return {};
-    return fileAnalyzer->result().error;
+    return fileAnalyzer->status();
 }
 
-juce::String TelescopeProcessor::referenceWarning() const
+juce::String TelescopeProcessor::referenceError() const   { return referenceStatus().error; }
+juce::String TelescopeProcessor::referenceWarning() const { return referenceStatus().warning; }
+
+ReferenceFrame TelescopeProcessor::referenceCurve() const
 {
-    if (fileAnalyzer == nullptr || fileAnalyzer->busy() || referencePath().isEmpty()) return {};
-    return fileAnalyzer->result().warning;
+    if (fileAnalyzer == nullptr || referenceBusy() || referencePath().isEmpty()) return {};
+    return fileAnalyzer->referenceCurve();
 }
 
 const FileAnalysis TelescopeProcessor::referenceAnalysis() const

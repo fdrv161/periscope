@@ -74,6 +74,13 @@ public:
 
     // El último resultado. Mientras `busy()` es true, es el resultado ANTERIOR (o uno vacío): el worker
     // publica una sola vez, al final. Copia bajo lock — la llama el message thread, no el audio thread.
+    struct Status
+    {
+        bool valid = false;
+        juce::String error, warning;
+    };
+    Status status() const;
+    ReferenceFrame referenceCurve() const;
     FileAnalysis result() const;
     ReferenceSummary summary() const;
 
@@ -99,6 +106,8 @@ public:
     // host con la ventana cerrada no lo bombea nadie, y la referencia se quedaría cargada a medias sin que
     // nada lo dijera. Quien la use tiene que ser seguro de llamar desde otro hilo (Reference lo es).
     std::function<void()> onFinished;
+    // Worker only: the published analysis is borrowed for the duration of this call.
+    std::function<void (const FileAnalysis&)> onResult;
 
     void run() override;
 

@@ -283,6 +283,8 @@ public:
     juce::uint32 referenceRevision() const noexcept { return fileAnalyzer != nullptr ? fileAnalyzer->revision() : 0; }
     juce::String referenceName() const;
     // El error del último análisis (formato no reconocido, archivo ilegible…). Vacío si salió bien.
+    FileAnalyzer::Status referenceStatus() const;
+    ReferenceFrame referenceCurve() const;
     juce::String referenceError() const;
     juce::String referenceWarning() const;
     const FileAnalysis referenceAnalysis() const;

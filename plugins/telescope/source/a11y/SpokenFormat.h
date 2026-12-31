@@ -18,13 +18,19 @@ using a11ytext::TF;
 // Number without trailing zeros: 1.50 -> "1.5", 2.00 -> "2".
 inline juce::String trimmed (double v, int decimals)
 {
-    auto s = juce::String (v, decimals);
+    // JUCE treats zero decimal places as automatic precision.
+    auto s = decimals <= 0 ? juce::String (std::round (v), 1) : juce::String (v, decimals);
     if (s.containsChar ('.'))
     {
         s = s.trimCharactersAtEnd ("0");
         if (s.endsWithChar ('.')) s = s.dropLastCharacters (1);
     }
     return s == "-0" ? juce::String ("0") : s;
+}
+
+inline juce::String filterQ (double q)
+{
+    return trimmed (q, q < 1.0 ? 2 : (q < 10.0 ? 1 : 0));
 }
 
 // Frequency: "61.5 Hz", "440 Hz", "1.25 kHz", "12.5 kHz".

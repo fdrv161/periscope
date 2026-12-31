@@ -148,6 +148,7 @@ protected:
     bool advanceFrame() override;
 
 private:
+    juce::String stateTextFor (const FileAnalyzer::Status& status) const;
     static constexpr double kMinHz = 20.0, kMaxHz = 20000.0;
     static constexpr float  kRelease = 0.35f;
     static constexpr int    kScaleW  = 44;

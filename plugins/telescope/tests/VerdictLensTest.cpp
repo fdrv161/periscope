@@ -6,8 +6,7 @@
 //                         reglas", que no es "está listo".
 //   (BUDGET_VERDICT vive en LensBudgetTest.cpp, con el resto del harness calibrado.)
 //   VERDICTLENS[estado]   idioma y modo hacen round-trip por el estado del plugin.
-//   VERDICTLENS[demanda]  con VERDICT visible corren las cuatro banderas; al cerrar la ventana, sólo las
-//                         que no se apagan nunca.
+//   VERDICTLENS[demanda]  Only fixed FFT and CQT are requested beyond always-on modules.
 //   VERDICTLENS[drop]     soltar un .txt no carga nada y lo dice.
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -235,7 +234,58 @@ TEST_CASE ("telescope: el idioma y el modo de VERDICT hacen round-trip por el es
     other.releaseResources();
 }
 
-TEST_CASE ("telescope: VERDICT enciende sus cuatro modulos y los apaga al cerrar", "[telescope][settings]")
+TEST_CASE ("telescope: Verdict ignores live ticks in file mode but tracks settings and mode", "[telescope][verdictlens]")
+{
+    struct Probe : VerdictLens
+    {
+        using VerdictLens::VerdictLens;
+        using VerdictLens::advanceFrame;
+    };
+    telescope::TelescopeProcessor proc;
+    proc.prepareToPlay (kSr, 512);
+    Probe lens (proc);
+    lens.setSize (kLensW, kLensH);
+    REQUIRE (lens.requiredModules() == (telescope::kReference | telescope::kCqt));
+    proc.setEnabledModules (lens.requiredModules() | telescope::kAlwaysOnModules);
+    const auto audio = makeHealthySignal (4.0);
+    const auto wav = writeSignal ("verdict_file_ticks.wav", audio);
+    loadIntoVerdict (proc, wav);
+    REQUIRE (lens.advanceFrame());
+    REQUIRE (lens.report().summary.secondsTotal == 4);
+    CHECK (lens.report().summary.heard);
+    proc.loadReference (wav);
+    REQUIRE (telescope::test::waitUntil ([&] { return ! proc.referenceBusy(); }, 60000));
+    REQUIRE (lens.advanceFrame());
+    CHECK (lens.report().summary.usedReference);
+    proc.clearReference();
+    REQUIRE (lens.advanceFrame());
+    CHECK_FALSE (lens.report().summary.usedReference);
+
+    int offset = 0;
+    const auto pushed = telescope::test::pushExact (proc, (long long) (2 * kSr), kSr,
+        [&] (juce::AudioBuffer<float>& buf, int n)
+        {
+            for (int c = 0; c < 2; ++c) buf.copyFrom (c, 0, audio, c, offset, n);
+            offset += n;
+        });
+    telescope::test::waitDigested (proc, pushed, kSr);
+    REQUIRE (proc.analysis().read().secondsAnalysed == 2u);
+    CHECK_FALSE (lens.advanceFrame());
+    proc.setClipThresholdDbtp (-2.5f);
+    CHECK (lens.advanceFrame());
+    CHECK_FALSE (lens.advanceFrame());
+    proc.setVerdictMode (telescope::TelescopeProcessor::verdictLive);
+    REQUIRE (lens.advanceFrame());
+    CHECK (lens.report().summary.seconds == 2);
+    CHECK (lens.report().summary.heard);
+    proc.setVerdictMode (telescope::TelescopeProcessor::verdictFile);
+    REQUIRE (lens.advanceFrame());
+    CHECK (lens.report().summary.secondsTotal == 4);
+    proc.releaseResources();
+    wav.deleteFile();
+}
+
+TEST_CASE ("telescope: Verdict enables only its required modules while visible", "[telescope][settings]")
 {
     telescope::TelescopeProcessor proc;
     proc.prepareToPlay (kSr, 512);
@@ -249,8 +299,7 @@ TEST_CASE ("telescope: VERDICT enciende sus cuatro modulos y los apaga al cerrar
         juce::MessageManager::getInstance()->runDispatchLoopUntil (60);
 
         const auto mask = proc.enabledModules();
-        const auto want = telescope::kSpectrum | telescope::kStereoBands | telescope::kReference
-                        | telescope::kCqt | telescope::kAlwaysOnModules;
+        const auto want = telescope::kReference | telescope::kCqt | telescope::kAlwaysOnModules;
         std::printf ("VERDICTLENS[demanda] con VERDICT visible la mascara es 0x%02X (esperado 0x%02X)\n",
                      (unsigned) mask, (unsigned) want);
         REQUIRE (mask == want);
@@ -367,8 +416,7 @@ TEST_CASE ("telescope: VERDICT envuelve el texto de verdad y no se come el marge
     // ---- y ahora sobre la lente de verdad, en tamaño S, con el informe completo ----
     telescope::TelescopeProcessor proc;
     proc.prepareToPlay (kSr, 512);
-    proc.setEnabledModules (telescope::kSpectrum | telescope::kStereoBands | telescope::kReference
-                            | telescope::kCqt | telescope::kLoudness);
+    proc.setEnabledModules (telescope::kReference | telescope::kCqt | telescope::kAlwaysOnModules);
     const auto wav = writeSignal ("verdict_wrap_defect.wav", telescope::test::makeDefectSignal());
     proc.loadVerdictFile (wav);
     REQUIRE (telescope::test::waitUntil ([&] { return ! proc.verdictFileBusy(); }, 60000));
@@ -655,8 +703,7 @@ TEST_CASE ("telescope: snapshot de VERDICT en silencio (en y es)", "[telescope][
     {
         telescope::TelescopeProcessor proc;
         proc.prepareToPlay (kSr, 512);
-        proc.setEnabledModules (telescope::kSpectrum | telescope::kStereoBands | telescope::kReference
-                                | telescope::kCqt | telescope::kAlwaysOnModules);
+        proc.setEnabledModules (telescope::kReference | telescope::kCqt | telescope::kAlwaysOnModules);
         proc.setVerdictLanguage (lang);
 
         auto* lensParam = proc.apvts.getParameter ("lens");

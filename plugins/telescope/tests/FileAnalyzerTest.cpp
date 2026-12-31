@@ -113,6 +113,28 @@ const char* okNo (bool b) { return b ? "si" : "NO"; }
 }
 
 // ============================================================================== 1 · identidad offline/vivo
+TEST_CASE ("telescope: lightweight status follows the published file result", "[telescope][file]")
+{
+    FileAnalyzer fa;
+    CHECK_FALSE (fa.status().valid);
+    const auto wav = telescope::test::writeWav ("file_status.wav", kSr, 6, (juce::int64) (2 * kSr), PinkStereo { 0.4f });
+    const auto full = analyseBlocking (fa, wav);
+    REQUIRE (full.valid);
+    REQUIRE (full.warning.isNotEmpty());
+    const auto status = fa.status();
+    CHECK (status.valid == full.valid);
+    CHECK (status.error == full.error);
+    CHECK (status.warning == full.warning);
+
+    REQUIRE (wav.deleteFile());
+    const auto missing = analyseBlocking (fa, wav);
+    REQUIRE (missing.error.isNotEmpty());
+    const auto failed = fa.status();
+    CHECK (failed.valid == missing.valid);
+    CHECK (failed.error == missing.error);
+    CHECK (failed.warning == missing.warning);
+}
+
 TEST_CASE ("telescope: el analisis offline da los mismos numeros que el vivo", "[telescope][file]")
 {
     constexpr double kSeconds = 10.0;

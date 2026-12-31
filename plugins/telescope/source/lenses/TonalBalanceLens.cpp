@@ -417,11 +417,11 @@ void TonalBalanceLens::paintHead (juce::Graphics& g) const
     auto line2 = head;
 
     // --- línea 1: estado ---
-    const bool problem = processor.referenceMissingName().isNotEmpty()
-                      || (! processor.referenceBusy() && processor.referenceError().isNotEmpty());
+    const auto status = processor.referenceStatus();
+    const bool problem = processor.referenceMissingName().isNotEmpty() || status.error.isNotEmpty();
     g.setColour (problem ? th::amber : th::txt);
     g.setFont (look::mono (11.0f));
-    g.drawText (stateText(), line1, juce::Justification::centredLeft, true);
+    g.drawText (stateTextFor (status), line1, juce::Justification::centredLeft, true);
 
     // Barra de progreso: sólo mientras se analiza, y pegada a la derecha de la línea de estado.
     if (processor.referenceBusy())
@@ -469,6 +469,11 @@ void TonalBalanceLens::paintHead (juce::Graphics& g) const
 
 juce::String TonalBalanceLens::stateText() const
 {
+    return stateTextFor (processor.referenceStatus());
+}
+
+juce::String TonalBalanceLens::stateTextFor (const FileAnalyzer::Status& status) const
+{
     if (processor.referenceBusy())
         return tr (strings::Key::analysing) + " " + processor.referenceName() + kDot
              + juce::String (juce::roundToInt (100.0f * processor.referenceProgress())) + " %";
@@ -477,7 +482,7 @@ juce::String TonalBalanceLens::stateText() const
     if (missing.isNotEmpty())
         return tr (strings::Key::referenceMissing) + missing;
 
-    const auto err = processor.referenceError();
+    const auto& err = status.error;
     if (err.isNotEmpty())
         return processor.referenceName() + kDot + err;
 
@@ -488,7 +493,7 @@ juce::String TonalBalanceLens::stateText() const
     // referencia es mono" es una salvedad sobre lo que se está comparando, no un motivo para dejar de
     // decir QUÉ se está comparando — y tapando la frase normal, el usuario perdía la única línea que
     // explica que el delta suma cero.
-    const auto warn = processor.referenceWarning();
+    const auto& warn = status.warning;
     const auto state = tr (strings::Key::tiltEqualLoudness);
     return warn.isNotEmpty() ? (warn + kDot + state) : state;
 }
@@ -1026,8 +1031,9 @@ juce::String TonalBalanceLens::a11yRowName (int group, int row) const
 
 juce::String TonalBalanceLens::a11yQuickSummary() const
 {
+    const auto status = processor.referenceStatus();
     if (! data.refValid || processor.referenceBusy() || processor.referenceMissingName().isNotEmpty()
-        || processor.referenceError().isNotEmpty()) return spoken::clean (stateText());
+        || status.error.isNotEmpty()) return spoken::clean (stateTextFor (status));
 
     const auto advice = a11yCompareValue (cmpLoudness, true);
     if (! data.liveValid) return advice;
@@ -1142,7 +1148,7 @@ juce::String TonalBalanceLens::a11yShapeVsReference (bool withQ) const
         // A single band is as narrow as this grid can tell, so its Q is a lower bound.
         if (st.first <= firstCmp || st.last >= lastCmp) { parts.add (where + ": " + a11ytext::T ("shelf")); continue; }
         const double centre = std::sqrt (st.lo * st.hi), q = centre / (st.hi - st.lo);
-        const auto   qs = spoken::trimmed (q, q < 1.0 ? 2 : (q < 10.0 ? 1 : 0));
+        const auto   qs = spoken::filterQ (q);
         parts.add (where + ": " + a11ytext::TF (st.first == st.last ? "around {0}, Q {1} or more" : "around {0}, Q {1}",
                                                  { spoken::hz (spoken::roundHz (centre)), qs }));
     }
