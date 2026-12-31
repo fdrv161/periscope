@@ -111,7 +111,7 @@ TELESCOPE is by [OVNI Audio](https://ovniaudio.com/telescope). Version 0.2.0, on
 - The repository also holds OVNI's other plugins as they were at that time, unchanged in this fork. For their current versions, see [ovniaudio.com](https://ovniaudio.com).
 - Third-party notices: [`NOTICE.md`](NOTICE.md)
 
-**How this was made.** The speech and keyboard layer, its translations, the Russian translation, the build scripts and this documentation were written by Claude, an AI model by Anthropic, working in Claude Code at the request of [fdrv161](https://github.com/fdrv161). fdrv161 tested the Windows build by hand with NVDA in REAPER. The macOS build has not been tested by a person.
+**How this was made.** The speech and keyboard layer, its translations, the Russian translation, the build scripts and this documentation were written with AI coding assistants (initially Claude in Claude Code, and later Gemini in Antigravity together with OpenAI Codex models) at the request of [fdrv161](https://github.com/fdrv161). fdrv161 tested the Windows build by hand with NVDA in REAPER. The macOS build has not been tested by a person.
 
 ## Feedback
 
