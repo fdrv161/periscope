@@ -7,17 +7,20 @@ La entrada de la versión publicada está **en inglés y en lenguaje de usuario*
 release y desde el sitio). El **diario de construcción** por prompt queda debajo, en castellano, tal como
 se escribió: es la historia de cómo se llegó acá, no la nota de release.
 
-## Unreleased
+## 1.6.0
 
-### Improved
+### New and improved
 
-- **Spectrum visual hierarchy:** smoothed peaks and dips now report their height relative to the median line; Quick Summary (`F2`) now leads with up to two broad shape deviations (strongest positive and negative) plus the top peak with line offset; replaced two over-broad flatness phrases with "flat overall tilt" and "no broad deviations of X dB or more".
-- **Performance and audio-thread safety:** eliminated full `FileAnalysis` copies during UI repaints and status checks, stopped running unused Spectrum/StereoBands engines while Verdict is open, stopped re-evaluating Verdict File mode on live audio ticks, added adaptive idle sleep (up to 25 ms) in the analysis thread, and moved preset modified detection and MIDI Program Change handling completely off the audio thread.
+- **Spectrum shape and Quick Summary (F2):** smoothed peaks and dips now state how far they sit above or below the median line; Quick Summary (`F2`) leads with the main broad deviations and the top peak, and flatness wording is clearer.
+- **Local Reset in Spectrum:** added a `Reset` row in Spectrum Settings and a `RESET` button on the plot to clear only the spectrum average and peak hold without wiping Loudness, Dynamics, or Verdict.
+- **Performance and stability:** lower CPU and memory load in Tonal Balance and Verdict (especially on long files and while idle), and preset automation and MIDI Program Change handling no longer touch the audio thread.
+- **Documentation:** updated `README` and the English, Russian, and Spanish manuals.
 
 ### Fixed
 
-- **Spectrum:** infinite averaging ignores silence, Reset clears the spectrum average and peak hold without clearing Loudness or Verdict, and filter Q values of 10 or above now round to whole numbers instead of printing three decimals.
-- **Spectrum Freeze (F3):** turning Masking off no longer unfreezes the spectrum; engine-level setting changes or resets that release freeze now announce "Spectrum unfrozen" once to the screen reader.
+- **Spectrum Infinite averaging:** pausing or stopping the DAW no longer pulls down the accumulated average.
+- **Spectrum Freeze (F3):** turning Masking off no longer unfreezes Spectrum; engine changes that release freeze announce "Spectrum unfrozen" once.
+- **Filter Q rounding:** Q values of 10 or more now round to whole numbers (`Q 12` instead of `Q 11.538`).
 
 ## 1.5.0
 

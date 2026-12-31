@@ -22,10 +22,11 @@ Also in [Russian (Русский)](MANUAL.ru.md) and [Spanish (Español)](MANUAL
 
 ## What's new in 1.6.0
 
-- **Spectrum shape and Quick Summary (F2):** smoothed peaks and dips say how far they sit above or below the median line. F2 gives a clearer account of flatness, up to two broad deviations, and the top peak with its distance from the line.
-- **Infinite Average and local Reset:** `Average: Infinite` skips silence, so pausing or stopping the DAW won't pull down the average. Use `Reset` in Spectrum Settings or the RESET button to clear the spectrum average, peak hold and linked spectrogram history without wiping Loudness, Dynamics or Verdict.
-- **Smarter Freeze (F3) and cleaner Q:** turning Masking off keeps Spectrum frozen. Engine changes that release it say "Spectrum unfrozen" once. Q values of 10 or more round to whole numbers (`Q 12` instead of `Q 11.538`).
-- **Less background work:** repaints no longer copy large file analysis results (`FileAnalysis`), Verdict leaves unused Spectrum and StereoBands modules off, and File mode no longer rechecks its report on live ticks. Idle wakeups are down, and preset change detection and MIDI Program Change handling are off the audio thread.
+- **Spectrum shape and Quick Summary (F2):** smoothed peaks and dips say how far they sit above or below the median line; `F2` leads with the main broad deviations and the top peak, with clearer flatness wording.
+- **Infinite Average and local Reset:** `Average: Infinite` skips silence, so pausing or stopping the DAW no longer pulls the average down; a new local `Reset` (in Spectrum Settings and as a `RESET` button) clears only the spectrum average and peak hold without wiping Loudness, Dynamics, or Verdict.
+- **Smarter Freeze (F3) and cleaner Q:** turning Masking off keeps Spectrum frozen; automatic unfreezes announce once; Q values of 10 or more round to whole numbers (`Q 12` instead of `Q 11.538`).
+- **Performance and audio-thread stability:** lower CPU and memory load in Tonal Balance and Verdict (especially on long files and while idle), and preset automation and MIDI Program Change handling no longer touch the audio thread.
+- **Documentation:** updated `README` and the English, Russian, and Spanish manuals.
 
 ## What's new in 1.5.0
 
