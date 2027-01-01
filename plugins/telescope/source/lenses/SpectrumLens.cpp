@@ -1229,6 +1229,8 @@ juce::String SpectrumLens::a11yQuickSummary() const
         for (const auto& st : sh.stretches)
         {
             if (! (st.loHz > 0.0 && st.hiHz > st.loHz) || st.devDb == 0.0f) continue;
+            if (st.devDb < 0.0f && ((st.fromBottom && st.hiHz <= 55.0) || (st.toTop && st.loHz >= 14000.0)))
+                continue;
             const double score = std::abs (st.devDb) * std::log2 (st.hiHz / st.loHz);
             auto& best = st.devDb > 0.0f ? positive : negative;
             auto& bestScore = st.devDb > 0.0f ? positiveScore : negativeScore;
@@ -1244,16 +1246,37 @@ juce::String SpectrumLens::a11yQuickSummary() const
         if (! picked.empty()) parts.add (stretchesText (picked));
     }
 
-    const int maxPeaks = picked.empty() ? 2 : 1;
     int peaks = 0;
-    for (const auto& peak : sh.peaks)
+    if (sh.lineValid && smoothDenom (processor.spectrumSmoothIndex()) > 0)
     {
-        if (! std::isfinite (peak.hz) || ! std::isfinite (peak.prominence)) continue;
-        auto text = a11ytext::TF ("Peak {0}", { juce::String (++peaks) }) + ", " + spoken::hz (peak.hz) + ", "
-                  + a11ytext::TF ("{0} dB above surroundings", { spoken::trimmed (peak.prominence, 1) });
-        if (peak.hasLineDelta) text << ", " << a11yLineOffsetText (peak.lineDeltaDb);
-        parts.add (text);
-        if (peaks == maxPeaks) break;
+        std::vector<Feature> ranked;
+        for (const auto& peak : sh.peaks)
+            if (std::isfinite (peak.hz) && std::isfinite (peak.prominence)
+                && peak.hasLineDelta && std::isfinite (peak.lineDeltaDb))
+                ranked.push_back (peak);
+        std::sort (ranked.begin(), ranked.end(), [] (const Feature& a, const Feature& b)
+        {
+            return a.lineDeltaDb == b.lineDeltaDb ? a.prominence > b.prominence : a.lineDeltaDb > b.lineDeltaDb;
+        });
+        for (const auto& peak : ranked)
+        {
+            parts.add (a11ytext::TF ("Peak {0}", { juce::String (++peaks) }) + ", " + spoken::hz (peak.hz)
+                       + ", " + a11yLineOffsetText (peak.lineDeltaDb));
+            if (peaks == 2) break;
+        }
+    }
+    if (peaks == 0)
+    {
+        const int maxPeaks = picked.empty() ? 2 : 1;
+        for (const auto& peak : sh.peaks)
+        {
+            if (! std::isfinite (peak.hz) || ! std::isfinite (peak.prominence)) continue;
+            auto text = a11ytext::TF ("Peak {0}", { juce::String (++peaks) }) + ", " + spoken::hz (peak.hz) + ", "
+                      + a11ytext::TF ("{0} dB above surroundings", { spoken::trimmed (peak.prominence, 1) });
+            if (peak.hasLineDelta) text << ", " << a11yLineOffsetText (peak.lineDeltaDb);
+            parts.add (text);
+            if (peaks == maxPeaks) break;
+        }
     }
     if (peaks == 0 && picked.empty()) parts.add (a11ytext::T ("No prominent peaks"));
     return prefix + parts.joinIntoString (". ");

@@ -362,7 +362,7 @@ TEST_CASE ("Spectrum F2 gives broad shape priority over peaks", "[telescope][a11
 {
     SpectrumRig rig (false);
 
-    SECTION ("Only the strongest stretch of each sign and one peak are spoken")
+    SECTION ("Only the strongest stretch of each sign is spoken, followed by two peaks")
     {
         rig.publishShape ([] (double oct)
         {
@@ -383,8 +383,9 @@ TEST_CASE ("Spectrum F2 gives broad shape priority over peaks", "[telescope][a11
         CHECK (summary.startsWith ("Signal tilt, flat overall tilt. " + stretches[0] + ", " + stretches[3] + ". Peak 1, "));
         CHECK_FALSE (summary.contains (stretches[1]));
         CHECK_FALSE (summary.contains (stretches[2]));
-        CHECK_FALSE (summary.contains ("Peak 2"));
-        CHECK (summary.contains ("dB above surroundings, 24 dB above the line"));
+        CHECK (summary.contains ("24 dB above the line. Peak 2, "));
+        CHECK_FALSE (summary.contains ("above surroundings"));
+        CHECK_FALSE (summary.contains ("Peak 3"));
     }
 
     SECTION ("No broad stretches leaves room for two peaks")
@@ -413,6 +414,77 @@ TEST_CASE ("Spectrum F2 gives broad shape priority over peaks", "[telescope][a11
         CHECK (summary.contains ("up to "));
         CHECK_FALSE (summary.contains ("Peak 1"));
         CHECK_FALSE (summary.contains ("No prominent peaks"));
+    }
+}
+
+TEST_CASE ("Spectrum F2 skips only short negative edge stretches", "[telescope][a11y][spectrum]")
+{
+    SpectrumRig rig (false);
+
+    SECTION ("Short roll-offs stay in the shape row and leave the in-band dip in F2")
+    {
+        rig.publishShape ([] (double oct)
+        {
+            if (oct < std::log2 (0.043) || oct > std::log2 (16.0)) return -22.0f;
+            if (std::abs (oct) < 0.35) return -9.0f;
+            return 0.0f;
+        });
+        const auto shape = rig.lens.a11yRowValue (0, 2);
+        REQUIRE (shape.contains ("up to "));
+        REQUIRE (shape.contains ("above "));
+        const auto dip = shape.fromFirstOccurrenceOf (", ", false, false).upToFirstOccurrenceOf (", ", false, false);
+        REQUIRE (dip.contains (" to "));
+        const auto summary = rig.lens.a11yQuickSummary();
+        CHECK (summary.contains (dip));
+        CHECK_FALSE (summary.contains ("up to "));
+        CHECK_FALSE (summary.contains ("above "));
+    }
+
+    SECTION ("A deeper missing-bass roll-off remains in F2")
+    {
+        rig.publishShape ([] (double oct) { return oct < std::log2 (0.085) ? -18.0f : 0.0f; });
+        const auto edge = rig.lens.a11yRowValue (0, 2).fromFirstOccurrenceOf ("; ", false, false);
+        REQUIRE (edge.startsWith ("up to "));
+        CHECK (rig.lens.a11yQuickSummary().endsWith (". " + edge));
+    }
+}
+
+TEST_CASE ("Spectrum F2 ranks smoothed peaks by height but unsmoothed peaks by prominence", "[telescope][a11y][spectrum]")
+{
+    SpectrumRig rig (false);
+    rig.publishShape ([] (double oct)
+    {
+        // The peak in the trough stands out most, but the other two are higher on the plot.
+        if (std::abs (oct + 1.0) < 0.035) return 5.0f;
+        if (std::abs (oct + 1.0) < 0.13) return -13.0f;
+        if (std::abs (oct - 1.0) < 0.065) return 12.3f;
+        if (std::abs (oct - 3.0) < 0.065) return 12.0f;
+        return 0.0f;
+    });
+
+    const auto peakHz = [&] (int row)
+    {
+        return rig.lens.a11yRowValue (0, row).upToFirstOccurrenceOf (", ", false, false);
+    };
+    SECTION ("Smoothed F2 compares two level peaks without their surroundings")
+    {
+        REQUIRE (rig.lens.a11yRowName (0, 6) == "Peak 3");
+        REQUIRE (rig.lens.a11yRowValue (0, 4).endsWith ("5 dB above the line"));
+        const auto summary = rig.lens.a11yQuickSummary();
+        CHECK (summary.endsWith (". Peak 1, " + peakHz (5) + ", 12 dB above the line. Peak 2, "
+                                 + peakHz (6) + ", 12 dB above the line"));
+        CHECK_FALSE (summary.contains ("above surroundings"));
+    }
+
+    SECTION ("Unsmoothed F2 keeps the prominence order and wording")
+    {
+        rig.proc.setSpectrumSmoothIndex (0);
+        rig.lens.pumpFrames (1);
+        REQUIRE (rig.lens.a11yRowName (0, 5) == "Peak 2");
+        REQUIRE (rig.lens.a11yRowValue (0, 4).contains ("18 dB above surroundings"));
+        const auto summary = rig.lens.a11yQuickSummary();
+        CHECK (summary.contains (". Peak 1, " + peakHz (4) + ", 18 dB above surroundings"));
+        CHECK (summary.contains (". Peak 2, " + peakHz (5) + ", 12.3 dB above surroundings"));
     }
 }
 
