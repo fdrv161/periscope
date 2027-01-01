@@ -7,11 +7,11 @@ La entrada de la versión publicada está **en inglés y en lenguaje de usuario*
 release y desde el sitio). El **diario de construcción** por prompt queda debajo, en castellano, tal como
 se escribió: es la historia de cómo se llegó acá, no la nota de release.
 
-## Unreleased
+## 1.6.1
 
 ### Improved
 
-- **Spectrum Quick Summary (F2):** short sub-bass (up to 55 Hz) and ultra-high (above 14 kHz) roll-offs no longer crowd out in-band dips in `F2` (they stay in the full Shape row); when smoothing is on, `F2` now speaks the two highest peaks against the median line without repeating prominence, making it immediately clear whether one peak towers over the rest or sits level with them.
+- **Clearer Spectrum Quick Summary (F2):** short sub-bass and ultra-high roll-offs no longer hide in-band dips in `F2` (they stay in the full Shape row), and with smoothing on, `F2` reads the two highest peaks against the line so you immediately hear whether one peak sticks out or sits level with the rest.
 
 ## 1.6.0
 

@@ -20,6 +20,10 @@ Install on Windows: extract the ZIP and copy the `Periscope.vst3` folder into `C
 
 Also in [Russian (Русский)](MANUAL.ru.md) and [Spanish (Español)](MANUAL.es.md). The English manual is the main version; the translations are updated together with it.
 
+## What's new in 1.6.1
+
+- **Clearer Spectrum Quick Summary (F2):** short sub-bass and ultra-high roll-offs no longer hide in-band dips in `F2`, and with smoothing on, `F2` reads the two highest peaks against the line so you immediately hear whether one peak sticks out or sits level with the rest.
+
 ## What's new in 1.6.0
 
 - **Spectrum shape and Quick Summary (F2):** smoothed peaks and dips say how far they sit above or below the median line; `F2` leads with the main broad deviations and the top peak, with clearer flatness wording.
